@@ -2,8 +2,8 @@ const { sendMail, isMailConfigured, paragraph, C } = require("./mailer");
 
 // OTP delivery provider env se tay hota hai:
 //
-//   RESEND_API_KEY + RESEND_FROM set ho → Resend transactional API (preferred).
-//   Otherwise SMTP_USER + SMTP_PASS set ho → configured SMTP fallback.
+//   OTP_EMAIL_PROVIDER=resend → Resend transactional API only (recommended on Render Free).
+//   Otherwise, RESEND_API_KEY + RESEND_FROM → Resend; SMTP_USER + SMTP_PASS → SMTP fallback.
 //   OTP_TEST_MODE=true → no provider configured ho to code server console me print
 //                         (sirf local testing ke liye!).
 //   Phone OTP hata diya gaya hai (SMS free nahi) — hamesha "off".
@@ -13,8 +13,11 @@ const { sendMail, isMailConfigured, paragraph, C } = require("./mailer");
 const testMode = () => process.env.NODE_ENV !== "production" && process.env.OTP_TEST_MODE === "true";
 const hasSmtp = isMailConfigured;
 const hasResend = () => !!process.env.RESEND_API_KEY;
+const resendRequired = () => (process.env.OTP_EMAIL_PROVIDER || "auto").trim().toLowerCase() === "resend";
+const resendReady = () => hasResend() && !!process.env.RESEND_FROM;
 const channelMode = (channel) => {
   if (channel !== "email") return "off";
+  if (resendRequired()) return resendReady() ? "live" : "off";
   if (hasResend() || hasSmtp()) return "live";
   return testMode() ? "test" : "off";
 };
@@ -25,8 +28,19 @@ const codeLine = (code) =>
 
 // Code bhejo. { mode: "live" | "test" } lautata hai; band channel pe throw.
 const sendOtp = async (channel, target, code, purpose = "checkout") => {
+  if (channel === "email" && resendRequired()) {
+    if (!hasResend()) {
+      throw Object.assign(new Error("OTP_EMAIL_PROVIDER=resend requires RESEND_API_KEY on the hosted service"), { status: 503 });
+    }
+    if (!process.env.RESEND_FROM) {
+      throw Object.assign(new Error("OTP_EMAIL_PROVIDER=resend requires RESEND_FROM on the hosted service"), { status: 503 });
+    }
+  }
+  if (channel === "email" && hasResend() && !process.env.RESEND_FROM) {
+    throw Object.assign(new Error("RESEND_FROM must be set when RESEND_API_KEY is configured"), { status: 503 });
+  }
   const mode = channelMode(channel);
-  if (mode === "off") throw Object.assign(new Error(`${channel} verification is not available right now`), { status: 503 });
+  if (mode === "off") throw Object.assign(new Error(`${channel} verification is not available right now; configure Resend email API for hosted OTP`), { status: 503 });
 
   if (mode === "test") {
     console.log(`\n[OTP TEST MODE] ${channel} ${target} → code ${code}\n`);
@@ -45,10 +59,7 @@ const sendOtp = async (channel, target, code, purpose = "checkout") => {
       <p style="margin:28px 0 0;font-size:12px;color:${C.muted}">MDN – My Daily Nutrition</p>
     </div>`;
 
-    if (hasResend()) {
-      if (!process.env.RESEND_FROM) {
-        throw Object.assign(new Error("RESEND_FROM must be set when RESEND_API_KEY is configured"), { status: 503 });
-      }
+    if (resendReady() && (resendRequired() || hasResend())) {
       const startedAt = Date.now();
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
