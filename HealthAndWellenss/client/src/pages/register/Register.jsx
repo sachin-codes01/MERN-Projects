@@ -14,7 +14,7 @@ import { authApi } from '../../api/index.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/FeedbackContext.jsx'
 
-const DRAFT_KEY = 'srs_registration_draft'
+const DRAFT_KEY = 'srs_email_registration_draft'
 const STEP_LABELS = ['Personal', 'Wellness', 'Consent']
 const STEP_INDEX = { personal: 0, otp: 0, wellness: 1, consent: 2 }
 
@@ -48,7 +48,7 @@ const Register = () => {
   const [form, setForm] = useState(draft?.form || EMPTY)
   const [step, setStep] = useState(draft?.step === 'otp' ? 'personal' : draft?.step || 'personal')
   // Kis number ka OTP verify hua aur uska token (30 min valid)
-  const [verified, setVerified] = useState(draft?.verified || { mobile: '', token: '' })
+  const [verified, setVerified] = useState(draft?.verified || { email: '', token: '' })
   const [otpInfo, setOtpInfo] = useState(null)
   const { customer, loginCustomer } = useAuth()
   const navigate = useNavigate()
@@ -68,19 +68,19 @@ const Register = () => {
 
   // Step 1 ke baad: number pehle se verify hai to OTP skip, warna OTP bhejo
   const afterPersonal = async () => {
-    if (verified.token && verified.mobile === form.mobile) {
+    if (verified.token && verified.email === form.email.trim().toLowerCase()) {
       setStep('wellness')
       return
     }
-    const res = await authApi.sendOtp(form.mobile, 'register')
+    const res = await authApi.sendOtp(form.email.trim().toLowerCase(), 'register')
     toast.success(res.message)
     setOtpInfo(res)
     setStep('otp')
   }
 
   const onOtpVerified = (res) => {
-    setVerified({ mobile: form.mobile, token: res.registrationToken })
-    toast.success('Mobile number verified')
+    setVerified({ email: form.email.trim().toLowerCase(), token: res.registrationToken })
+    toast.success('Email address verified')
     setStep('wellness')
   }
 
@@ -88,6 +88,7 @@ const Register = () => {
     const res = await authApi.register({
       registrationToken: verified.token,
       name: form.name.trim(),
+      mobile: form.mobile,
       dob: form.dob,
       address: form.address.trim(),
       email: form.email.trim(),
@@ -105,7 +106,7 @@ const Register = () => {
 
   // Verification expire ho gaya to wapas OTP pe
   const onVerificationExpired = () => {
-    setVerified({ mobile: '', token: '' })
+    setVerified({ email: '', token: '' })
     setStep('personal')
   }
 
@@ -138,12 +139,12 @@ const Register = () => {
         {step === 'personal' && <PersonalStep form={form} update={update} onNext={afterPersonal} />}
         {step === 'otp' && (
           <OtpStep
-            mobile={form.mobile}
+            email={form.email.trim().toLowerCase()}
             purpose="register"
             devOtp={otpInfo?.devOtp}
             resendIn={otpInfo?.resendIn}
             onVerified={onOtpVerified}
-            onChangeNumber={() => setStep('personal')}
+            onChangeEmail={() => setStep('personal')}
           />
         )}
         {step === 'wellness' && <WellnessStep form={form} update={update} onBack={() => setStep('personal')} onNext={() => setStep('consent')} />}

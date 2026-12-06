@@ -123,7 +123,7 @@ const Profile = () => {
               helperText="Contact the centre to change your number"
               slotProps={{ input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> } }}
             />
-            <TextField label="Email" type="email" {...field('email')} />
+            <TextField label="Login email" type="email" {...field('email')} slotProps={{ input: { readOnly: true } }} helperText="Contact the centre if you need to change your login email." />
             <div className="sm:col-span-2">
               <TextField label="Address" multiline minRows={2} {...field('address')} />
             </div>

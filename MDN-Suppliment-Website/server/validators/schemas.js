@@ -163,6 +163,12 @@ const email = z
   .max(254, "Email is too long")
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Enter a valid email address");
 
+const emailLoginSendBody = z.strictObject({ email });
+const emailLoginVerifyBody = z.strictObject({
+  email,
+  code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
 const { label: _label, ...shippingFields } = addressFields;
 const createRazorpayOrderBody = z.strictObject({
   shippingAddress: z.strictObject(shippingFields, { error: requiredOrType("Delivery address", "an object") }),
@@ -445,6 +451,8 @@ module.exports = {
   MAX_QTY_PER_LINE,
   idParam,
   googleLoginBody,
+  emailLoginSendBody,
+  emailLoginVerifyBody,
   refreshBody,
   addressBody,
   addressUpdateBody,

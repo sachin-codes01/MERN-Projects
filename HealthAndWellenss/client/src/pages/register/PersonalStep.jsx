@@ -85,7 +85,7 @@ const PersonalStep = ({ form, update, onNext }) => {
           <TextField label="Address" required placeholder="House no., street, city" multiline minRows={2} autoComplete="street-address" {...fieldProps('address')} />
         </div>
         <div className="sm:col-span-2">
-          <TextField label="Email (Optional)" type="email" placeholder="Enter email address" autoComplete="email" {...fieldProps('email')} />
+          <TextField label="Email Address" required type="email" placeholder="Enter email address" autoComplete="email" {...fieldProps('email')} />
         </div>
       </div>
       <Button type="submit" variant="contained" size="large" fullWidth disabled={loading}>

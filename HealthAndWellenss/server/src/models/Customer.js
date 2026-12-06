@@ -44,6 +44,7 @@ const customerSchema = new mongoose.Schema(
 )
 
 customerSchema.index({ name: 'text' })
+customerSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $gt: '' } } })
 
 // Customer ko apne staffNotes nahi dikhne chahiye
 export const toCustomerView = (customer, tier) => {

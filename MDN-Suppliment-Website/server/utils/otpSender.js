@@ -1,9 +1,10 @@
 const { sendMail, isMailConfigured, paragraph, C } = require("./mailer");
 
-// OTP bhejne wale "providers". Konsa channel chalu hai, env se tay hota hai:
+// OTP delivery provider env se tay hota hai:
 //
-//   Email: SMTP_USER + SMTP_PASS (Gmail App Password) set ho → asli email.
-//   OTP_TEST_MODE=true → SMTP na ho to code server console me print
+//   RESEND_API_KEY + RESEND_FROM set ho → Resend transactional API (preferred).
+//   Otherwise SMTP_USER + SMTP_PASS set ho → configured SMTP fallback.
+//   OTP_TEST_MODE=true → no provider configured ho to code server console me print
 //                         (sirf local testing ke liye!).
 //   Phone OTP hata diya gaya hai (SMS free nahi) — hamesha "off".
 //
@@ -11,9 +12,10 @@ const { sendMail, isMailConfigured, paragraph, C } = require("./mailer");
 
 const testMode = () => process.env.NODE_ENV !== "production" && process.env.OTP_TEST_MODE === "true";
 const hasSmtp = isMailConfigured;
+const hasResend = () => !!process.env.RESEND_API_KEY;
 const channelMode = (channel) => {
   if (channel !== "email") return "off";
-  if (hasSmtp()) return "live";
+  if (hasResend() || hasSmtp()) return "live";
   return testMode() ? "test" : "off";
 };
 
@@ -22,7 +24,7 @@ const codeLine = (code) =>
   `<p style="margin:6px 0 18px;font-size:34px;font-weight:bold;letter-spacing:10px;color:${C.ink};font-family:'Courier New',monospace">${code}</p>`;
 
 // Code bhejo. { mode: "live" | "test" } lautata hai; band channel pe throw.
-const sendOtp = async (channel, target, code) => {
+const sendOtp = async (channel, target, code, purpose = "checkout") => {
   const mode = channelMode(channel);
   if (mode === "off") throw Object.assign(new Error(`${channel} verification is not available right now`), { status: 503 });
 
@@ -32,19 +34,51 @@ const sendOtp = async (channel, target, code) => {
   }
 
   if (channel === "email") {
-    await sendMail({
-      to: target,
-      subject: `${code} is your MDN verification code`,
-      text: `Your MDN verification code is ${code}. It expires in 10 minutes. Never share this code.`,
-      preheader: `Your verification code is ${code}. It expires in 10 minutes.`,
-      title: "Your verification code",
-      footerNote: "You're receiving this email because this address was entered at checkout on the MDN website.",
-      body: `${paragraph("Hi,")}
-        ${paragraph("Use this code to verify your email address at checkout:")}
-        ${codeLine(code)}
-        ${paragraph("The code expires in 10 minutes. Please don't share it with anyone — MDN will never ask you for it.")}
-        ${paragraph("If you didn't request this code, you can ignore this email.")}`,
-    });
+    const subject = `${code} is your MDN verification code`;
+    const text = `Your MDN verification code is ${code}. It expires in 10 minutes. Never share this code.`;
+    const intro = purpose === "login" ? "Use this code to sign in to your MDN account:" : "Use this code to verify your email address at checkout:";
+    const html = `<div style="max-width:560px;margin:24px auto;padding:28px;font-family:Arial,Helvetica,sans-serif;color:${C.ink};border:1px solid #e6e1d6;border-radius:8px">
+      <h1 style="margin:0 0 20px;font-size:22px">Your MDN verification code</h1>
+      ${paragraph("Hi,")}${paragraph(intro)}${codeLine(code)}
+      ${paragraph("The code expires in 10 minutes. Please don't share it with anyone — MDN will never ask you for it.")}
+      ${paragraph("If you didn't request this code, you can ignore this email.")}
+      <p style="margin:28px 0 0;font-size:12px;color:${C.muted}">MDN – My Daily Nutrition</p>
+    </div>`;
+
+    if (hasResend()) {
+      if (!process.env.RESEND_FROM) {
+        throw Object.assign(new Error("RESEND_FROM must be set when RESEND_API_KEY is configured"), { status: 503 });
+      }
+      const startedAt = Date.now();
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from: process.env.RESEND_FROM, to: [target], subject, text, html }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw Object.assign(new Error(result.message || "Email provider rejected the message"), { status: 502 });
+      }
+      console.info(`[email] OTP accepted by Resend in ${Date.now() - startedAt}ms`);
+    } else {
+      await sendMail({
+        to: target,
+        subject,
+        text,
+        preheader: "Your MDN verification code expires in 10 minutes.",
+        title: "Your verification code",
+        footerNote: purpose === "login"
+          ? "You're receiving this email because someone requested a sign-in code for an MDN account."
+          : "You're receiving this email because this address was entered at checkout on the MDN website.",
+        body: `${paragraph("Hi,")}${paragraph(intro)}${codeLine(code)}
+          ${paragraph("The code expires in 10 minutes. Please don't share it with anyone — MDN will never ask you for it.")}
+          ${paragraph("If you didn't request this code, you can ignore this email.")}`,
+      });
+    }
   }
   return { mode };
 };

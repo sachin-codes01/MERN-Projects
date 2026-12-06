@@ -82,7 +82,7 @@ const ReviewsSection = () => {
           eyebrow="Testimonials"
           title="Real People,"
           accent="Real Stories"
-          subtitle="Over 2,00,000+ athletes trust MDN (and counting)"
+          subtitle="Hear from people pursuing their fitness goals"
         />
 
         {/* Filter row. `.chip` / `.chip-active` are shared classes now

@@ -40,7 +40,12 @@ exports.createRazorpayOrder = async (req, res) => {
       return res.status(400).json({ success: false, message, errors: [{ field: "shippingAddress.pincode", message }] });
     }
 
-    const contactEmail = email || req.user.email;
+    const contactEmail = String(email || req.user.email).trim().toLowerCase();
+    const checkoutOtpIsFresh = req.user.checkoutOtpVerifiedAt
+      && Date.now() - new Date(req.user.checkoutOtpVerifiedAt).getTime() <= 10 * 60 * 1000;
+    if (req.user.checkoutOtpVerifiedEmail !== contactEmail || !checkoutOtpIsFresh) {
+      return res.status(400).json({ success: false, message: "Verify your receipt email with a new code before placing the order." });
+    }
 
     const cart = await Cart.findOne({ user: req.user._id }).populate("items.product");
     if (!cart || cart.items.length === 0) {

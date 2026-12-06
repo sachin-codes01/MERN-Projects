@@ -2,19 +2,18 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
-import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
 import AuthShell from '../components/layout/AuthShell.jsx'
 import OtpStep from '../components/common/OtpStep.jsx'
 import { authApi } from '../api/index.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/FeedbackContext.jsx'
-import { mobileError, onlyDigits } from '../utils/validators.js'
+import { emailError } from '../utils/validators.js'
 
-// Purana customer: mobile number → OTP → dashboard
+// Purana customer: email number → OTP → dashboard
 const Login = () => {
   const { customer, loginCustomer } = useAuth()
-  const [mobile, setMobile] = useState('')
+  const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const [otpInfo, setOtpInfo] = useState(null) // OTP bhejne ke baad { devOtp, resendIn }
@@ -27,11 +26,14 @@ const Login = () => {
 
   const sendOtp = async (e) => {
     e.preventDefault()
-    const err = mobileError(mobile)
+    if (sending) return
+    const normalizedEmail = email.trim().toLowerCase()
+    const err = emailError(normalizedEmail, true)
     if (err) return setError(err)
     setSending(true)
     try {
-      const res = await authApi.sendOtp(mobile, 'login')
+      const res = await authApi.sendOtp(normalizedEmail, 'login')
+      setEmail(normalizedEmail)
       setOtpInfo(res)
       toast.success(res.message)
     } catch (err) {
@@ -51,18 +53,19 @@ const Login = () => {
     <AuthShell>
       <div className="surface px-6 py-8 sm:px-10">
         {otpInfo ? (
-          <OtpStep mobile={mobile} purpose="login" devOtp={otpInfo.devOtp} resendIn={otpInfo.resendIn} onVerified={onVerified} onChangeNumber={() => setOtpInfo(null)} />
+          <OtpStep email={email} purpose="login" devOtp={otpInfo.devOtp} resendIn={otpInfo.resendIn} onVerified={onVerified} onChangeEmail={() => setOtpInfo(null)} />
         ) : (
           <form onSubmit={sendOtp} noValidate>
             <div className="text-center">
               <h1 className="heading text-3xl">Welcome Back</h1>
-              <p className="mt-2 text-sm text-muted">Please enter your registered mobile number to access your profile.</p>
+              <p className="mt-2 text-sm text-muted">Please enter your registered email address to access your profile.</p>
             </div>
             <TextField
-              label="Mobile Number"
-              value={mobile}
+              label="Email Address"
+              type="email"
+              value={email}
               onChange={(e) => {
-                setMobile(onlyDigits(e.target.value))
+                setEmail(e.target.value)
                 setError('')
               }}
               error={Boolean(error)}
@@ -70,8 +73,8 @@ const Login = () => {
               autoFocus
               sx={{ mt: 4 }}
               slotProps={{
-                input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
-                htmlInput: { inputMode: 'numeric', autoComplete: 'tel-national' },
+
+                htmlInput: { inputMode: 'email', autoComplete: 'email' },
               }}
             />
             <Button type="submit" variant="contained" size="large" fullWidth sx={{ mt: 1 }} disabled={sending}>

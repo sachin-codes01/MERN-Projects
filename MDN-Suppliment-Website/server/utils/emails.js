@@ -63,7 +63,7 @@ const ACCOUNT_FOOTER = "You're receiving this email about your MDN account.";
 
 /* ================= Account ================= */
 
-// Pehli baar Google se sign-in
+// First sign-in
 const sendWelcomeEmail = (user) =>
   sendInBackground("welcome", () =>
     sendMail({
@@ -120,7 +120,7 @@ const sendLoginAlertEmail = (user, { userAgent = "" } = {}) => {
       title: "New sign-in to your account",
       footerNote: ACCOUNT_FOOTER,
       body: `${hi(user.name)}
-        ${paragraph("Your MDN account was just signed in with Google.")}
+        ${paragraph("Your MDN account was just signed in.")}
         ${box(detailRows([["Device", esc(device)], ["Time", `${when} IST`]]))}
         ${paragraph("<br>If this was you, you don't need to do anything. If you don't recognise this sign-in, please contact us.")}
         ${button(SITE_URL + "/support", "Contact support")}`,

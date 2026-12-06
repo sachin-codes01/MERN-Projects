@@ -91,6 +91,8 @@ const limits = {
   // OTP: ghante me 10 code, aur verify ki koshishen bhi seemit
   otpSend: limiter(60 * MIN, 10, "Too many codes requested. Please try again in an hour."),
   otpVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
+  emailLoginSend: limiter(60 * MIN, 10, "Too many codes requested. Please try again in an hour."),
+  emailLoginVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
 };
 
 module.exports = { rejectMongoOperators, corsOptions, limits };

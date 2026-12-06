@@ -1,108 +1,73 @@
 import crypto from 'node:crypto'
 import Customer, { toCustomerView } from '../models/Customer.js'
-import Otp from '../models/Otp.js'
-import { MOBILE_REGEX } from '../config/constants.js'
+import EmailOtp from '../models/EmailOtp.js'
+import { EMAIL_REGEX } from '../config/constants.js'
 import { httpError } from '../utils/httpError.js'
 import { signCustomerToken, signToken } from '../utils/token.js'
-import { sendOtpSms, showDevOtp } from '../utils/sms.js'
+import { sendOtpEmail, showEmailDevOtp } from '../utils/email.js'
 import { tierFor } from '../services/settingsService.js'
 
-const OTP_TTL_MS = 5 * 60 * 1000 // OTP 5 minute tak valid
-const RESEND_COOLDOWN_MS = 30 * 1000 // dobara OTP 30 second baad
+const TTL = 5 * 60 * 1000
+const COOLDOWN = 30 * 1000
 const MAX_ATTEMPTS = 5
-
-// OTP ka hash — DB leak ho jaaye tab bhi asli OTP pata nahi chalega
-const hashOtp = (otp) =>
-  crypto.createHash('sha256').update(`${otp}:${process.env.JWT_SECRET}`).digest('hex')
-
-const validateMobilePurpose = (mobile, purpose) => {
-  if (!MOBILE_REGEX.test(mobile || '')) throw httpError(400, 'Enter a valid 10-digit mobile number')
+export const normalizeEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : ''
+const hashOtp = (email, purpose, otp) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${email}:${purpose}:${otp}`).digest('hex')
+const validate = (email, purpose) => {
+  if (!email || email.length > 254 || !EMAIL_REGEX.test(email)) throw httpError(400, 'Enter a valid email address')
   if (!['register', 'login'].includes(purpose)) throw httpError(400, 'Invalid request')
 }
-
-// POST /api/auth/otp/send — register ke liye naya number, login ke liye registered number
-export const sendOtp = async (req, res) => {
-  const { mobile, purpose } = req.body || {}
-  validateMobilePurpose(mobile, purpose)
-
-  const exists = await Customer.exists({ mobile })
-  if (purpose === 'register' && exists) {
-    throw httpError(409, 'This mobile number is already registered. Please log in instead.')
-  }
-  if (purpose === 'login' && !exists) {
-    throw httpError(404, 'No account found with this mobile number. Please register first.')
-  }
-
-  const existing = await Otp.findOne({ mobile, purpose })
-  if (existing) {
-    const waitMs = RESEND_COOLDOWN_MS - (Date.now() - existing.lastSentAt.getTime())
-    if (waitMs > 0) {
-      throw httpError(429, `Please wait ${Math.ceil(waitMs / 1000)} seconds before requesting a new OTP.`)
-    }
-  }
-
-  const otp = String(crypto.randomInt(100000, 1000000))
-  await Otp.findOneAndUpdate(
-    { mobile, purpose },
-    {
-      codeHash: hashOtp(otp),
-      attempts: 0,
-      expiresAt: new Date(Date.now() + OTP_TTL_MS),
-      lastSentAt: new Date(),
-    },
-    { upsert: true },
-  )
-  await sendOtpSms(mobile, otp)
-
-  res.json({
-    success: true,
-    message: `OTP sent to +91 ${mobile}`,
-    resendIn: RESEND_COOLDOWN_MS / 1000,
-    ...(showDevOtp() && { devOtp: otp }),
-  })
+async function lookup(email, purpose) {
+  const matches = await Customer.find({ email }).limit(2)
+  if (matches.length > 1) throw httpError(409, 'More than one profile uses this email. Please contact the centre to update your login email.')
+  if (purpose === 'register' && matches.length) throw httpError(409, 'This email is already registered. Please log in instead.')
+  if (purpose === 'login' && !matches.length) throw httpError(404, 'No account found with this email. Please register or ask the centre to update your existing profile.')
+  if (matches[0] && !matches[0].isActive) throw httpError(403, 'Your account is inactive. Please contact the centre.')
+  return matches[0]
 }
 
-// POST /api/auth/otp/verify
-// register → registrationToken (form complete karne ke liye), login → customer token
+export const sendOtp = async (req, res) => {
+  const email = normalizeEmail(req.body?.email)
+  const purpose = req.body?.purpose
+  validate(email, purpose)
+  await lookup(email, purpose)
+  const now = new Date()
+  const otp = String(crypto.randomInt(100000, 1000000))
+  const codeHash = hashOtp(email, purpose, otp)
+  // Unique email/purpose index makes concurrent sends obey the cooldown.
+  let record
+  try {
+    record = await EmailOtp.findOneAndUpdate(
+      { email, purpose, lastSentAt: { $lte: new Date(now.getTime() - COOLDOWN) } },
+      { $set: { codeHash, attempts: 0, expiresAt: new Date(now.getTime() + TTL), lastSentAt: now } },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    )
+  } catch (err) {
+    if (err.code === 11000) throw httpError(429, 'Please wait 30 seconds before requesting another code.')
+    throw err
+  }
+  try { await sendOtpEmail(email, otp) } catch (err) {
+    await EmailOtp.deleteOne({ _id: record._id, codeHash })
+    throw err
+  }
+  res.json({ success: true, message: `Verification code sent to ${email}`, resendIn: 30, ...(showEmailDevOtp() && { devOtp: otp }) })
+}
+
 export const verifyOtp = async (req, res) => {
-  const { mobile, purpose, otp } = req.body || {}
-  validateMobilePurpose(mobile, purpose)
-  if (!/^\d{6}$/.test(otp || '')) throw httpError(400, 'Please enter the 6-digit OTP')
-
-  const record = await Otp.findOne({ mobile, purpose })
-  if (!record || record.expiresAt < new Date()) {
-    throw httpError(400, 'Your OTP has expired. Please request a new one.')
-  }
-  if (record.attempts >= MAX_ATTEMPTS) {
-    await record.deleteOne()
-    throw httpError(429, 'Too many wrong attempts. Please request a new OTP.')
-  }
-
-  const matches = crypto.timingSafeEqual(Buffer.from(record.codeHash), Buffer.from(hashOtp(otp)))
-  if (!matches) {
-    const updated = await Otp.findByIdAndUpdate(record._id, { $inc: { attempts: 1 } }, { returnDocument: 'after' })
-    const left = MAX_ATTEMPTS - (updated?.attempts ?? MAX_ATTEMPTS)
-    throw httpError(400, left > 0 ? `Incorrect OTP. ${left} attempt${left > 1 ? 's' : ''} left.` : 'Too many wrong attempts. Please request a new OTP.')
-  }
-
-  // OTP ek hi baar use ho — do request ek saath aayein to sirf ek ko delete milega
-  const { deletedCount } = await Otp.deleteOne({ _id: record._id })
-  if (!deletedCount) throw httpError(400, 'This OTP has already been used. Please request a new one.')
-
-  if (purpose === 'register') {
-    return res.json({
-      success: true,
-      message: 'Mobile number verified',
-      registrationToken: signToken({ mobile, purpose: 'register' }, '30m'),
-    })
-  }
-
-  const customer = await Customer.findOne({ mobile })
-  if (!customer?.isActive) throw httpError(403, 'Your account is inactive. Please contact the centre.')
-  res.json({
-    success: true,
-    message: `Welcome back, ${customer.name.split(' ')[0]}!`,
-    token: signCustomerToken(customer),
-    customer: toCustomerView(customer, await tierFor(customer.visitsCount)),
-  })
+  const email = normalizeEmail(req.body?.email)
+  const { purpose, otp } = req.body || {}
+  validate(email, purpose)
+  if (typeof otp !== 'string' || !/^\d{6}$/.test(otp)) throw httpError(400, 'Please enter the 6-digit OTP')
+  // Reserve one of five attempts atomically, including concurrent requests.
+  const record = await EmailOtp.findOneAndUpdate(
+    { email, purpose, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } },
+    { $inc: { attempts: 1 } }, { returnDocument: 'after' },
+  )
+  if (!record) throw httpError(400, 'This code has expired or reached its attempt limit. Please request a new one.')
+  const matches = crypto.timingSafeEqual(Buffer.from(record.codeHash), Buffer.from(hashOtp(email, purpose, otp)))
+  if (!matches) throw httpError(400, record.attempts < MAX_ATTEMPTS ? `Incorrect OTP. ${MAX_ATTEMPTS - record.attempts} attempts left.` : 'Too many wrong attempts. Please request a new OTP.')
+  const { deletedCount } = await EmailOtp.deleteOne({ _id: record._id, codeHash: record.codeHash, expiresAt: { $gt: new Date() } })
+  if (!deletedCount) throw httpError(400, 'This code has already been used or replaced. Please request a new one.')
+  const customer = await lookup(email, purpose)
+  if (purpose === 'register') return res.json({ success: true, message: 'Email verified', registrationToken: signToken({ email, purpose: 'email-register' }, '30m') })
+  res.json({ success: true, message: `Welcome back, ${customer.name.split(' ')[0]}!`, token: signCustomerToken(customer), customer: toCustomerView(customer, await tierFor(customer.visitsCount)) })
 }

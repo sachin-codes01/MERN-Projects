@@ -21,6 +21,15 @@ const getTransporter = () => {
       port,
       secure: port === 465,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      // Reuse authenticated TLS connections so each OTP doesn't wait for a
+      // fresh SMTP handshake. Short timeouts surface a stalled relay promptly.
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 100,
+      maxRequeues: 0,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
   }
   return transporter;
@@ -176,6 +185,7 @@ const layout = ({ preheader = "", title = "", body = "", footerNote = "", unsubs
 // Email bhejo (await karne layak). SMTP na ho to { skipped: true }.
 const sendMail = async ({ to, subject, text, attachments = [], ...content }) => {
   if (!isMailConfigured() || !to) return { skipped: true };
+  const sendStartedAt = Date.now();
   await getTransporter().sendMail({
     from: process.env.SMTP_FROM || `"MDN – My Daily Nutrition" <${process.env.SMTP_USER}>`,
     to,
@@ -188,6 +198,9 @@ const sendMail = async ({ to, subject, text, attachments = [], ...content }) => 
     html: layout(content),
     attachments: [{ filename: "mdn-logo.png", path: LOGO_PATH, cid: LOGO_CID }, ...attachments],
   });
+  if (subject?.includes("verification code")) {
+    console.info(`[email] Verification email accepted by SMTP in ${Date.now() - sendStartedAt}ms`);
+  }
   return { sent: true };
 };
 

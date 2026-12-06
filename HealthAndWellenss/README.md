@@ -95,3 +95,36 @@ Admin: Therapies -> Add/Edit -> Therapy images. Upload a card cover and gallery 
 Uploaded files are stored in server/uploads/therapies and served at /api/media. Keep this directory on persistent storage and include it in backups when deploying; it is excluded from Git. Removing a gallery entry unlinks the image from that therapy; original uploaded files are retained.
 
 Integration check (uses an isolated temporary MongoDB database): run node --test src/tests/therapyImages.test.js from server.
+
+
+## Email OTP login setup
+
+Customer login now uses an email address and a six-digit emailed code. Registration verifies email; mobile remains a contact field. Staff login is unchanged. Existing customers must have a unique email on their profile. Profiles without email need a staff-assisted update before they can log in. Duplicate emails must be resolved before the unique email index can be created.
+
+1. Choose an SMTP provider and verify your sender address/domain in its dashboard.
+2. Copy the SMTP host, port, login, and SMTP key (not an API key).
+3. Add these values to `server/.env`, preserving its existing database and JWT settings:
+
+```dotenv
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=your-smtp-login
+SMTP_PASS=your-private-smtp-key
+SMTP_FROM="Shree Radhey Shyam Health & Wellness Centre <your-verified-sender@example.com>"
+EMAIL_OTP_DEV_MODE=false
+```
+
+For Brevo, find the login and generate an SMTP key in **Settings > SMTP & API > SMTP**. `SMTP_FROM` must contain your verified sender, not the SMTP login. Follow Brevo's sender/domain verification requirements before deployment. Port 587 uses STARTTLS; port 465 uses TLS immediately.
+
+4. Restart the backend with `cd server` then `npm run dev`.
+5. Register using an inbox you own, verify the emailed code, and finish registration. Later, use the same email on the login page, click Get OTP, and enter the new code. Check spam and your provider's delivery logs if necessary.
+
+Never put SMTP credentials in client environment variables or commit `server/.env`. No Google OAuth credentials are needed. For local automated tests only, `EMAIL_OTP_DEV_MODE=true` with `NODE_ENV=development` returns preview codes instead of sending mail. Production never returns preview codes, even if that flag is set.
+
+Run the isolated database authentication tests from `server`:
+
+```sh
+node --test src/tests/emailAuth.test.js
+```
+
+Reference: https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP

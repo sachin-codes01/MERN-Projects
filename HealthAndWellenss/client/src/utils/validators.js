@@ -43,7 +43,7 @@ export const validatePersonal = (f) =>
     dob: dobError(f.dob),
     mobile: mobileError(f.mobile),
     address: !f.address.trim() ? 'Address is required' : f.address.trim().length < 5 ? 'Please enter your full address' : '',
-    email: emailError(f.email),
+    email: emailError(f.email.trim(), true),
   })
 
 export const validateWellness = (f) =>

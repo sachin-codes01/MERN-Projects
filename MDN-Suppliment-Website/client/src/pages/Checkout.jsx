@@ -7,8 +7,10 @@ import MDNLoader from "../components/MDNLoader";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import AddressFields, { Field, inputClass } from "../components/AddressFields";
+import OtpVerify from "../components/OtpVerify";
 import { addressRules, cleanAddress, hasErrors, LIMITS, rules, validateFields } from "../utils/validators";
 import { usePincodeDetails } from "../hooks/usePincodeDetails";
+import { getLenis } from "../lib/useSmoothScroll";
 
 // Address ke rules + email (Razorpay prefill / receipt ke liye)
 const CHECKOUT_RULES = { ...addressRules, email: rules.email };
@@ -24,6 +26,9 @@ export default function Checkout() {
 
   const [cart, setCart] = useState(null);
   const [addresses, setAddresses] = useState([]);
+  const [otpStatus, setOtpStatus] = useState(null);
+  const [checkoutOtpVerifiedEmail, setCheckoutOtpVerifiedEmail] = useState("");
+  const [checkoutStep, setCheckoutStep] = useState("details");
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -52,10 +57,21 @@ export default function Checkout() {
   const pincodeTypedRef = useRef(false);
 
   useEffect(() => {
-    Promise.all([api.getCart(token), api.getMyAddresses(token)])
-      .then(([cartData, addrData]) => {
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [checkoutStep]);
+
+  useEffect(() => {
+    Promise.all([
+      api.getCart(token),
+      api.getMyAddresses(token),
+      api.otpStatus(token).catch(() => ({ data: { email: { enabled: false, testMode: false }, verifiedEmails: [] } })),
+    ])
+      .then(([cartData, addrData, otpData]) => {
         setCart(cartData.data);
         setAddresses(addrData.data);
+        setOtpStatus(otpData.data);
 
         const def = addrData.data.find((a) => a.isDefault) || addrData.data[0];
         if (def) {
@@ -166,8 +182,9 @@ export default function Checkout() {
 
   // "error" (network) pe rokte nahi — server payment se pehle khud check karta hai
   const deliveryOk = delivery.status === "available" || delivery.status === "error";
-  // Email OTP — Google account wala email pehle se verified
-  const canPay = formValid && deliveryOk;
+  const checkoutEmail = form.email.trim().toLowerCase();
+  const emailVerified = checkoutOtpVerifiedEmail === checkoutEmail;
+  const canContinue = formValid && deliveryOk;
 
   const deliveryStatus =
     delivery.status === "checking" ? (
@@ -234,9 +251,8 @@ export default function Checkout() {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (payLockRef.current) return; // double submit guard (ref — turant)
     setError("");
     if (!validate()) {
       toastError("Some fields need fixing — please check the highlighted fields.");
@@ -247,7 +263,16 @@ export default function Checkout() {
       return;
     }
     if (delivery.status === "checking") return; // check pura hone do
+    setCheckoutStep("verify");
+  };
 
+  const handlePayment = async () => {
+    if (payLockRef.current) return;
+    setError("");
+    if (!emailVerified) {
+      setCheckoutStep("verify");
+      return;
+    }
     if (!window.Razorpay) {
       toastError("The payment system failed to load. Please refresh the page and try again.");
       return;
@@ -329,6 +354,10 @@ export default function Checkout() {
       rzp.open();
     } catch (err) {
       setError(err.message);
+      if (/verify your receipt email/i.test(err.message)) {
+        setCheckoutOtpVerifiedEmail("");
+        setCheckoutStep("verify");
+      }
       toastError(err.message);
       setPayLocked(false);
     }
@@ -342,6 +371,77 @@ export default function Checkout() {
     return (
       <div className="flex min-h-[50vh] items-center justify-center px-4 text-center">
         <p className="text-mdn-gray">Your cart is empty.</p>
+      </div>
+    );
+  }
+
+  if (checkoutStep !== "details") {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <h2 className="display-xl">Checkout</h2>
+        {error && <p role="alert" className="mt-3 text-sm text-mdn-danger">{error}</p>}
+
+        {checkoutStep === "verify" ? (
+          <section className="card mt-6 space-y-5 p-5 sm:p-7">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mdn-green">Step 2 of 3</p>
+              <h3 className="mt-2 font-heading text-2xl font-semibold text-mdn-ink">Verify your email</h3>
+              <p className="mt-2 text-sm text-mdn-gray">Verify your email to place the order. We’ll send a one-time code to:</p>
+              <p className="mt-2 break-all font-semibold text-mdn-ink">{checkoutEmail}</p>
+            </div>
+
+            {otpStatus?.email?.enabled ? (
+              <>
+                <OtpVerify
+                  channel="email"
+                  target={checkoutEmail}
+                  valid={!rules.email(checkoutEmail)}
+                  verified={emailVerified}
+                  testMode={otpStatus.email.testMode}
+                  token={token}
+                  onVerified={(verifiedEmail) => {
+                    setCheckoutOtpVerifiedEmail(verifiedEmail);
+                    setCheckoutStep("payment");
+                  }}
+                />
+                {emailVerified && (
+                  <button type="button" onClick={() => setCheckoutStep("payment")} className="btn-primary w-full sm:w-auto">
+                    Continue to payment
+                  </button>
+                )}
+              </>
+            ) : (
+              <p role="alert" className="rounded-md border border-mdn-danger/30 bg-mdn-danger/5 p-3 text-sm text-mdn-danger">
+                Email verification is temporarily unavailable. Please try again later.
+              </p>
+            )}
+
+            <button type="button" onClick={() => setCheckoutStep("details")} className="btn-secondary w-full sm:w-auto">
+              Back to shipping details
+            </button>
+          </section>
+        ) : (
+          <section className="card mt-6 space-y-5 p-5 sm:p-7">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mdn-green">Step 3 of 3</p>
+              <h3 className="mt-2 font-heading text-2xl font-semibold text-mdn-ink">Choose payment</h3>
+              <p className="mt-2 text-sm text-mdn-gray">Your email is verified. Continue securely with Razorpay.</p>
+            </div>
+
+            <div className="rounded-xl border border-mdn-green/30 bg-mdn-green/5 p-4">
+              <p className="font-semibold text-mdn-ink">Razorpay</p>
+              <p className="mt-1 text-sm text-mdn-gray">Pay securely using UPI, cards, net banking, or wallets.</p>
+              <p className="mt-4 border-t border-mdn-border pt-3 text-lg font-bold text-mdn-ink">Order total: ₹{cart.total}</p>
+            </div>
+
+            <button type="button" onClick={handlePayment} disabled={placing} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
+              {placing ? "Opening Razorpay…" : `Pay ₹${cart.total} with Razorpay`}
+            </button>
+            <button type="button" onClick={() => setCheckoutStep("verify")} disabled={placing} className="btn-secondary w-full sm:w-auto">
+              Back to email verification
+            </button>
+          </section>
+        )}
       </div>
     );
   }
@@ -406,7 +506,6 @@ export default function Checkout() {
               className={inputClass(fieldErrors.email)}
             />
           </Field>
-
           <label className="flex items-center gap-2.5 text-sm text-mdn-gray">
             <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} className="h-4 w-4 shrink-0 accent-mdn-green" />
             <span>{selectedAddressId ? "Update these changes in my profile" : "Save this address to my profile"}</span>
@@ -521,13 +620,13 @@ export default function Checkout() {
         <div>
           <button
             type="submit"
-            disabled={placing || !canPay}
-            aria-describedby={!canPay ? "checkout-pay-hint" : undefined}
+            disabled={placing || !canContinue}
+            aria-describedby={!canContinue ? "checkout-pay-hint" : undefined}
             className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {placing ? "Processing..." : `Pay ₹${cart.total} & Place Order`}
           </button>
-          {!canPay && !placing && (
+          {!canContinue && !placing && (
             <p id="checkout-pay-hint" className="mt-2 text-xs text-mdn-gray">
               {!formValid
                 ? "Fill in all required delivery details to continue."

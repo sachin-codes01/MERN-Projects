@@ -1120,11 +1120,11 @@ export default function AdminProducts() {
 
           <div>
             <label className="mb-2 block text-sm font-medium text-mdn-white">
-              Tags <span className="text-mdn-gray">(comma-separated — used for search, e.g. the "Peanut Butter" or "Vegan Protein" links in the Shop menu only find products tagged this way)</span>
+              Tags <span className="text-mdn-gray">(comma-separated — used to help customers find products in search)</span>
             </label>
             <input
               name="tags"
-              placeholder="e.g. peanut butter, vegan, high-protein"
+              placeholder="e.g. whey protein, recovery, high-protein"
               value={form.tags}
               onChange={handleFormChange}
               className="input-field w-full"

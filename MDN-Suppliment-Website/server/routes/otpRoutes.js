@@ -104,8 +104,10 @@ router.post("/verify", limits.otpVerify, validate({ body: otpVerifyBody }), asyn
     return res.status(400).json({ success: false, message: "This code is no longer valid. Please request a new one." });
   }
   // List me sabse naya aage, purane kat jayein
-  const user = await User.findById(req.user._id).select(LIST[channel]);
+  const user = await User.findById(req.user._id).select(`${LIST[channel]} checkoutOtpVerifiedEmail checkoutOtpVerifiedAt`);
   user[LIST[channel]] = [target, ...(user[LIST[channel]] || []).filter((t) => t !== target)].slice(0, MAX_VERIFIED);
+  user.checkoutOtpVerifiedEmail = target;
+  user.checkoutOtpVerifiedAt = new Date();
   await user.save({ validateModifiedOnly: true });
 
   res.json({ success: true, data: { verified: true, channel, target } });

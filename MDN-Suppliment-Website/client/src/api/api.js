@@ -197,8 +197,10 @@ async function uploadFile(path, file, token, _retried = false) {
 }
 
 export const api = {
-  // ---------- AUTH (Google OAuth) ----------
+  // ---------- AUTH ----------
   googleLogin: (credential) => request("/auth/google", { method: "POST", body: { credential } }),
+  sendEmailLoginCode: (email) => request("/auth/email/send", { method: "POST", body: { email } }),
+  verifyEmailLoginCode: (email, code) => request("/auth/email/verify", { method: "POST", body: { email, code } }),
   getMe: (token) => request("/auth/me", { token }),
   logout: (token) => request("/auth/logout", { method: "POST", token }),
 

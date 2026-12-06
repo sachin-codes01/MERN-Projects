@@ -79,8 +79,7 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loginWithGoogle = async (credential) => {
-    const data = await api.googleLogin(credential);
+  const completeLogin = async (data) => {
     localStorage.setItem("token", data.accessToken);
     localStorage.setItem("refreshToken", data.refreshToken);
     localStorage.setItem("user", JSON.stringify(data.data));
@@ -101,6 +100,9 @@ export function AuthProvider({ children }) {
     return data.data;
   };
 
+  const loginWithGoogle = async (credential) => completeLogin(await api.googleLogin(credential));
+  const loginWithEmailOtp = async (email, code) => completeLogin(await api.verifyEmailLoginCode(email, code));
+
   const logout = async () => {
     // Best-effort: invalidate the refresh token server-side so it can't be
     // replayed later. Local session is cleared either way.
@@ -119,7 +121,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );

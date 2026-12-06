@@ -548,7 +548,7 @@ export default function Navbar() {
             </Link>
           ) : (
             <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-primary mt-1 text-sm">
-              Login with Google
+              Log in
             </Link>
           )}
         </div>

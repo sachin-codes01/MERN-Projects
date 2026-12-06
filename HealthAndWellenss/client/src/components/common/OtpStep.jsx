@@ -5,11 +5,10 @@ import CircularProgress from '@mui/material/CircularProgress'
 import OtpInput from './OtpInput.jsx'
 import { authApi } from '../../api/index.js'
 import { useToast } from '../../context/FeedbackContext.jsx'
-import { maskMobile } from '../../utils/format.js'
 
 // OTP verify wala hissa — registration aur login dono me same
 // devOtp: dev mode me server OTP bhejta hai, wo yahan dikh jaata hai (SMS lagne ke baad nahi aayega)
-const OtpStep = ({ mobile, purpose, devOtp: initialDevOtp, resendIn = 30, onVerified, onChangeNumber }) => {
+const OtpStep = ({ email, purpose, devOtp: initialDevOtp, resendIn = 30, onVerified, onChangeEmail }) => {
   const [otp, setOtp] = useState('')
   const [error, setError] = useState('')
   const [verifying, setVerifying] = useState(false)
@@ -34,7 +33,7 @@ const OtpStep = ({ mobile, purpose, devOtp: initialDevOtp, resendIn = 30, onVeri
     setVerifying(true)
     setError('')
     try {
-      const res = await authApi.verifyOtp(mobile, purpose, code)
+      const res = await authApi.verifyOtp(email, purpose, code)
       onVerified(res)
     } catch (err) {
       setError(err.message)
@@ -48,7 +47,7 @@ const OtpStep = ({ mobile, purpose, devOtp: initialDevOtp, resendIn = 30, onVeri
     setResending(true)
     setError('')
     try {
-      const res = await authApi.sendOtp(mobile, purpose)
+      const res = await authApi.sendOtp(email, purpose)
       setDevOtp(res.devOtp)
       setTimer(res.resendIn || 30)
       setOtp('')
@@ -64,9 +63,9 @@ const OtpStep = ({ mobile, purpose, devOtp: initialDevOtp, resendIn = 30, onVeri
     <div className="text-center">
       <h2 className="heading text-3xl">Verify OTP</h2>
       <p className="mt-2 text-sm text-muted">We have sent a 6 digit OTP to</p>
-      <p className="font-semibold text-ink">+91 {maskMobile(mobile)}</p>
-      <button type="button" onClick={onChangeNumber} className="mt-1 text-xs font-medium text-brand-500 hover:underline">
-        Change number
+      <p className="break-all font-semibold text-ink">{email}</p>
+      <button type="button" onClick={onChangeEmail} className="mt-1 text-xs font-medium text-brand-500 hover:underline">
+        Change email
       </button>
 
       {devOtp && (

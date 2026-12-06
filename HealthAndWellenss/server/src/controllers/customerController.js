@@ -22,20 +22,19 @@ const pickWellness = (w = {}) => ({
 
 // POST /api/customers/register — OTP verify ke baad poora form yahan aata hai
 export const register = async (req, res) => {
-  const { registrationToken, name, dob, gender, address, email, wellness, consent } = req.body || {}
+  const { registrationToken, name, dob, gender, address, mobile, wellness, consent } = req.body || {}
 
   let payload
-  try {
-    payload = verifyToken(registrationToken)
-  } catch {
-    throw httpError(401, 'Mobile verification expired. Please verify your number again.')
+  try { payload = verifyToken(registrationToken) } catch {
+    throw httpError(401, 'Email verification expired. Please verify your email again.')
   }
-  if (payload.purpose !== 'register') throw httpError(401, 'Please verify your mobile number first')
+  if (payload.purpose !== 'email-register' || !payload.email) throw httpError(401, 'Please verify your email first.')
   if (!consent?.privacy) throw httpError(400, 'Please accept the Privacy Policy and Terms to continue')
   validateDob(dob)
+  await Customer.init()
 
-  if (await Customer.exists({ mobile: payload.mobile })) {
-    throw httpError(409, 'This mobile number is already registered. Please log in instead.')
+  if (await Customer.exists({ $or: [{ mobile }, { email: payload.email }] })) {
+    throw httpError(409, 'An account already exists. Please log in with your registered email or contact the centre.')
   }
 
   // Pehle validate karo, phir hi ID number lo — warna galat form pe bhi number barbaad hota
@@ -44,9 +43,9 @@ export const register = async (req, res) => {
     name,
     dob,
     gender: gender || '',
-    mobile: payload.mobile,
+    mobile,
     address,
-    email: email || '',
+    email: payload.email,
     wellness: pickWellness(wellness),
     consent: {
       privacy: true,
@@ -98,7 +97,7 @@ export const updateMe = async (req, res) => {
   if (name !== undefined) c.name = name
   if (gender !== undefined) c.gender = gender
   if (address !== undefined) c.address = address
-  if (email !== undefined) c.email = email
+  if (email !== undefined && email.trim().toLowerCase() !== c.email) throw httpError(400, 'Your login email cannot be changed here. Please contact the centre.')
   if (wellness) c.wellness = { ...c.wellness.toObject(), ...pickWellness({ ...c.wellness.toObject(), ...wellness }) }
   if (consent) {
     if (consent.followUp !== undefined) c.consent.followUp = Boolean(consent.followUp)

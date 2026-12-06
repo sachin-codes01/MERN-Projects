@@ -7,7 +7,6 @@ import LocalShippingRoundedIcon from "@mui/icons-material/LocalShippingRounded";
 import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
 import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
 import FactoryRoundedIcon from "@mui/icons-material/FactoryRounded";
-import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import mdnLogo from "../assets/mdn-logo.png";
 
 // WhatsApp and Email now point INTERNALLY at /contact rather than opening
@@ -30,7 +29,7 @@ const TICKER_ITEMS = [
   { text: "Same day dispatch — order by 1PM", Icon: BoltRoundedIcon },
   { text: "100% Genuine, lab-tested products", Icon: VerifiedRoundedIcon },
   { text: "ISO & GMP certified facilities", Icon: FactoryRoundedIcon },
-  { text: "2,00,000+ athletes trust MDN", Icon: GroupsRoundedIcon },
+  { text: "Nutrition for every stage of training", Icon: VerifiedRoundedIcon },
 ];
 
 // Footer sits on the deep-green ground in every reference, so its type is
@@ -51,7 +50,7 @@ const TICKER_ITEMS = [
 const HIGHLIGHTS = [
   { title: "Lab tested, every batch", text: "Purity and label claims verified before dispatch", Icon: VerifiedRoundedIcon },
   { title: "Same day dispatch", text: "Order by 1PM and it ships the same day", Icon: BoltRoundedIcon },
-  { title: "Trusted by 2,00,000+ athletes", text: "Clean nutrition for every stage of training", Icon: GroupsRoundedIcon },
+  { title: "Made for your training", text: "Clean nutrition for every stage of training", Icon: VerifiedRoundedIcon },
 ];
 
 const LINK =
