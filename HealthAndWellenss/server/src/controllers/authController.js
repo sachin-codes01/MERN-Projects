@@ -6,6 +6,7 @@ import { httpError } from '../utils/httpError.js'
 import { signCustomerToken, signToken } from '../utils/token.js'
 import { sendOtpEmail, showEmailDevOtp } from '../utils/email.js'
 import { tierFor } from '../services/settingsService.js'
+import { verifyGoogleCredential } from '../utils/googleAuth.js'
 
 const TTL = 5 * 60 * 1000
 const COOLDOWN = 30 * 1000
@@ -70,4 +71,36 @@ export const verifyOtp = async (req, res) => {
   const customer = await lookup(email, purpose)
   if (purpose === 'register') return res.json({ success: true, message: 'Email verified', registrationToken: signToken({ email, purpose: 'email-register' }, '30m') })
   res.json({ success: true, message: `Welcome back, ${customer.name.split(' ')[0]}!`, token: signCustomerToken(customer), customer: toCustomerView(customer, await tierFor(customer.visitsCount)) })
+}
+
+export const googleAuth = async (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID
+  if (!clientId) {
+    console.error('Google sign-in is not configured: missing GOOGLE_CLIENT_ID')
+    throw httpError(503, 'Google sign-in is not configured on the server yet.')
+  }
+  const claims = await verifyGoogleCredential(req.body?.credential, clientId)
+  const email = normalizeEmail(claims.email)
+  const matches = await Customer.find({ email }).limit(2)
+  if (matches.length > 1) throw httpError(409, 'More than one profile uses this email. Please contact the centre to update your login email.')
+
+  const customer = matches[0]
+  if (customer && !customer.isActive) throw httpError(403, 'Your account is inactive. Please contact the centre.')
+  if (customer) {
+    return res.json({
+      success: true,
+      isNew: false,
+      message: `Welcome back, ${customer.name.split(' ')[0]}!`,
+      token: signCustomerToken(customer),
+      customer: toCustomerView(customer, await tierFor(customer.visitsCount)),
+    })
+  }
+
+  res.json({
+    success: true,
+    isNew: true,
+    email,
+    name: typeof claims.name === 'string' ? claims.name.slice(0, 100) : '',
+    registrationToken: signToken({ email, purpose: 'email-register', provider: 'google', googleSub: claims.sub }, '30m'),
+  })
 }

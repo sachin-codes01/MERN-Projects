@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import IconButton from '@mui/material/IconButton'
 import Step from '@mui/material/Step'
 import StepLabel from '@mui/material/StepLabel'
@@ -7,6 +7,7 @@ import Stepper from '@mui/material/Stepper'
 import ArrowBack from '@mui/icons-material/ArrowBack'
 import AuthShell from '../../components/layout/AuthShell.jsx'
 import OtpStep from '../../components/common/OtpStep.jsx'
+import GoogleSignInButton from '../../components/common/GoogleSignInButton.jsx'
 import PersonalStep from './PersonalStep.jsx'
 import WellnessStep from './WellnessStep.jsx'
 import ConsentStep from './ConsentStep.jsx'
@@ -45,10 +46,20 @@ const loadDraft = () => {
 // Naya customer: Personal info → OTP → Wellness info → Consent → Success (QR)
 const Register = () => {
   const draft = loadDraft()
-  const [form, setForm] = useState(draft?.form || EMPTY)
+  const location = useLocation()
+  const googleRegistration = location.state?.googleRegistration
+  const [form, setForm] = useState(() => ({
+    ...(googleRegistration ? {
+      ...EMPTY,
+      email: googleRegistration.email,
+      name: googleRegistration.name || '',
+    } : draft?.form || EMPTY),
+  }))
   const [step, setStep] = useState(draft?.step === 'otp' ? 'personal' : draft?.step || 'personal')
   // Kis number ka OTP verify hua aur uska token (30 min valid)
-  const [verified, setVerified] = useState(draft?.verified || { email: '', token: '' })
+  const [verified, setVerified] = useState(() => googleRegistration
+    ? { email: googleRegistration.email, token: googleRegistration.registrationToken }
+    : draft?.verified || { email: '', token: '' })
   const [otpInfo, setOtpInfo] = useState(null)
   const { customer, loginCustomer } = useAuth()
   const navigate = useNavigate()
@@ -61,6 +72,10 @@ const Register = () => {
       // storage band — koi baat nahi
     }
   }, [form, step, verified])
+
+  useEffect(() => {
+    if (googleRegistration) navigate(location.pathname, { replace: true, state: null })
+  }, [googleRegistration, location.pathname, navigate])
 
   if (customer && step !== 'consent') return <Navigate to="/home" replace />
 
@@ -82,6 +97,19 @@ const Register = () => {
     setVerified({ email: form.email.trim().toLowerCase(), token: res.registrationToken })
     toast.success('Email address verified')
     setStep('wellness')
+  }
+
+  const onGoogleCredential = async (credential) => {
+    const res = await authApi.google(credential)
+    if (!res.isNew) {
+      loginCustomer(res.token, res.customer)
+      toast.success(res.message)
+      navigate('/home', { replace: true })
+      return
+    }
+    update({ email: res.email, name: form.name || res.name })
+    setVerified({ email: res.email, token: res.registrationToken })
+    toast.success('Google email verified. Please complete your profile.')
   }
 
   const submit = async () => {
@@ -136,7 +164,17 @@ const Register = () => {
           </Stepper>
         )}
 
-        {step === 'personal' && <PersonalStep form={form} update={update} onNext={afterPersonal} />}
+        {step === 'personal' && (
+          <>
+            {!(verified.token && verified.email === form.email.trim().toLowerCase()) && (
+              <>
+                <GoogleSignInButton mode="signup" onCredential={onGoogleCredential} />
+                <p className="my-4 text-center text-xs uppercase tracking-wider text-muted">or fill in your details</p>
+              </>
+            )}
+            <PersonalStep form={form} update={update} onNext={afterPersonal} />
+          </>
+        )}
         {step === 'otp' && (
           <OtpStep
             email={form.email.trim().toLowerCase()}

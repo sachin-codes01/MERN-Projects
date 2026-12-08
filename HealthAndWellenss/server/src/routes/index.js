@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { protectCustomer } from '../middleware/auth.js'
 import { loginLimiter, otpLimiter } from '../middleware/rateLimit.js'
-import { sendOtp, verifyOtp } from '../controllers/authController.js'
+import { googleAuth, sendOtp, verifyOtp } from '../controllers/authController.js'
 import { getMe, register, scanLookup, updateMe } from '../controllers/customerController.js'
 import { getTherapy, listTherapies } from '../controllers/therapyController.js'
 import {
@@ -34,6 +34,7 @@ router.get('/customers/scan/:customerId', scanLookup)
 
 router.post('/auth/otp/send', otpLimiter, sendOtp)
 router.post('/auth/otp/verify', otpLimiter, verifyOtp)
+router.post('/auth/google', loginLimiter, googleAuth)
 router.post('/customers/register', register)
 router.post('/staff/login', loginLimiter, staffLogin)
 

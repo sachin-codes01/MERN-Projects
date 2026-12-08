@@ -116,7 +116,22 @@ Replace the example sender domain with your verified domain. `RESEND_FROM` must 
 4. Save the Render environment variables and redeploy the backend.
 5. Register using an inbox you own, verify the emailed code, and finish registration. Later, use the same email on the login page, click Get OTP, and enter the new code. Check spam and your provider's delivery logs if necessary.
 
-Never put email credentials in client environment variables or commit `server/.env`. No Google OAuth credentials are needed. For local preview only, `EMAIL_OTP_DEV_MODE=true` with `NODE_ENV=development` bypasses delivery. Production never returns preview codes, even if that flag is set.
+Never put email credentials in client environment variables or commit `server/.env`. Google credentials are not needed for the email OTP flow. For local preview only, `EMAIL_OTP_DEV_MODE=true` with `NODE_ENV=development` bypasses delivery. Production never returns preview codes, even if that flag is set.
+
+## Google sign-in setup
+
+Google sign-in is available on customer login and registration. Google verifies the account email; new customers still complete the centre's required profile, wellness, and consent fields. Existing customers with the same verified email are signed in directly.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and configure the OAuth consent screen.
+2. Create an OAuth client ID with application type **Web application**. Add these **Authorized JavaScript origins**:
+   - `https://mern-projects-cyan.vercel.app`
+   - `http://localhost:5173` for local development
+   No redirect URI or client secret is used by this Google Identity Services flow.
+   If the consent screen is in **Testing** mode, add the Google accounts you will test with as test users.
+3. Add the resulting client ID as `VITE_GOOGLE_CLIENT_ID` in the Vercel frontend project's Environment Variables and as `GOOGLE_CLIENT_ID` in the Render backend service's Environment. Use the same client ID for both; it is public and is not an API secret.
+4. Redeploy both frontend and backend. Confirm the production Vercel origin is listed in the Google OAuth client before trying the button.
+
+Google ID tokens are verified by the backend against Google's published signing keys, audience, issuer, and expiry before they can log in or authorize a registration. See Google's [backend authentication guidance](https://developers.google.com/identity/sign-in/web/backend-auth) and [web client ID setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
 
 Run the isolated database authentication tests from `server`:
 

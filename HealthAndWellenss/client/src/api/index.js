@@ -19,6 +19,7 @@ export const publicApi = {
 export const authApi = {
   sendOtp: (email, purpose) => post('/auth/otp/send', { email, purpose }),
   verifyOtp: (email, purpose, otp) => post('/auth/otp/verify', { email, purpose, otp }),
+  google: (credential) => post('/auth/google', { credential }),
   register: (body) => post('/customers/register', body),
 }
 
