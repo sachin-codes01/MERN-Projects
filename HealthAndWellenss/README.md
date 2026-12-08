@@ -101,25 +101,22 @@ Integration check (uses an isolated temporary MongoDB database): run node --test
 
 Customer login now uses an email address and a six-digit emailed code. Registration verifies email; mobile remains a contact field. Staff login is unchanged. Existing customers must have a unique email on their profile. Profiles without email need a staff-assisted update before they can log in. Duplicate emails must be resolved before the unique email index can be created.
 
-1. Choose an SMTP provider and verify your sender address/domain in its dashboard.
-2. Copy the SMTP host, port, login, and SMTP key (not an API key).
-3. Add these values to `server/.env`, preserving its existing database and JWT settings:
+1. In Resend, add and verify the domain you will send from. Copy the DNS records Resend displays into the DNS provider for that domain, then wait for Resend to show the domain as verified. Do not guess or reuse DNS values from another domain.
+2. Create a Resend API key with permission to send email.
+3. Add these values to the Render backend service under **Environment** (keep the existing database, JWT, and `CLIENT_URL` settings):
 
 ```dotenv
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_USER=your-smtp-login
-SMTP_PASS=your-private-smtp-key
-SMTP_FROM="Shree Radhey Shyam Health & Wellness Centre <your-verified-sender@example.com>"
+RESEND_API_KEY=re_your_private_api_key
+RESEND_FROM="Shree Radhey Shyam Health & Wellness Centre <otp@your-verified-domain>"
 EMAIL_OTP_DEV_MODE=false
 ```
 
-For Brevo, find the login and generate an SMTP key in **Settings > SMTP & API > SMTP**. `SMTP_FROM` must contain your verified sender, not the SMTP login. Follow Brevo's sender/domain verification requirements before deployment. Port 587 uses STARTTLS; port 465 uses TLS immediately.
+Replace the example sender domain with your verified domain. `RESEND_FROM` must use an address on that domain. Keep `RESEND_API_KEY` server-side; never add it to client/Vercel variables or commit it. The backend sends OTP email with an HTTPS `POST` to Resend and has no SMTP fallback.
 
-4. Restart the backend with `cd server` then `npm run dev`.
+4. Save the Render environment variables and redeploy the backend.
 5. Register using an inbox you own, verify the emailed code, and finish registration. Later, use the same email on the login page, click Get OTP, and enter the new code. Check spam and your provider's delivery logs if necessary.
 
-Never put SMTP credentials in client environment variables or commit `server/.env`. No Google OAuth credentials are needed. For local automated tests only, `EMAIL_OTP_DEV_MODE=true` with `NODE_ENV=development` returns preview codes instead of sending mail. Production never returns preview codes, even if that flag is set.
+Never put email credentials in client environment variables or commit `server/.env`. No Google OAuth credentials are needed. For local preview only, `EMAIL_OTP_DEV_MODE=true` with `NODE_ENV=development` bypasses delivery. Production never returns preview codes, even if that flag is set.
 
 Run the isolated database authentication tests from `server`:
 
@@ -127,4 +124,4 @@ Run the isolated database authentication tests from `server`:
 node --test src/tests/emailAuth.test.js
 ```
 
-Reference: https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP
+Resend setup: https://resend.com/docs/dashboard/domains/introduction

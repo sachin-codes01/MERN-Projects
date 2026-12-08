@@ -47,7 +47,9 @@ export const errorHandler = (err, req, res, next) => {
 
   res.status(statusCode).json({
     success: false,
-    message: statusCode >= 500 && process.env.NODE_ENV === 'production' ? 'Server error' : message,
+    // 503 messages are deliberately authored by the service (for example, safe
+    // email configuration/delivery guidance) and should remain useful in production.
+    message: statusCode >= 500 && statusCode !== 503 && process.env.NODE_ENV === 'production' ? 'Server error' : message,
     ...(errors && { errors }),
     // Development me stack dikhao taaki debug aasaan ho
     ...(process.env.NODE_ENV === 'development' && statusCode >= 500 && { stack: err.stack }),

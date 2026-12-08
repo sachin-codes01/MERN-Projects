@@ -55,7 +55,8 @@ test('email OTP: delivery failures, cooldown, expiry, attempt limits, single use
     assert.equal(registered.body.customer.email, newUser.email)
     process.env.NODE_ENV = 'production'
     assert.equal(showEmailDevOtp(), false)
-    process.env.SMTP_HOST = ''
+    process.env.RESEND_API_KEY = ''
+    process.env.RESEND_FROM = ''
     const failed = await post('/auth/otp/send', { email: 'delivery@example.test', purpose: 'register' })
     assert.equal(failed.status, 503)
     assert.equal(failed.body.devOtp, undefined)
