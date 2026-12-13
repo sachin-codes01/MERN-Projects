@@ -6,16 +6,18 @@ const { sendMail, isMailConfigured, paragraph, C } = require("./mailer");
 //   Otherwise, RESEND_API_KEY + RESEND_FROM → Resend; SMTP_USER + SMTP_PASS → SMTP fallback.
 //   OTP_TEST_MODE=true → no provider configured ho to code server console me print
 //                         (sirf local testing ke liye!).
-//   Phone OTP hata diya gaya hai (SMS free nahi) — hamesha "off".
+//   SECUREOTP_API_KEY + SECUREOTP_APP → phone OTP via SECUREOTP.
 //
 // Without a provider, checkout cannot verify new email addresses.
 
 const testMode = () => process.env.NODE_ENV !== "production" && process.env.OTP_TEST_MODE === "true";
 const hasSmtp = isMailConfigured;
 const hasResend = () => !!process.env.RESEND_API_KEY;
+const hasSecureOtp = () => !!process.env.SECUREOTP_API_KEY && !!process.env.SECUREOTP_APP;
 const resendRequired = () => (process.env.OTP_EMAIL_PROVIDER || "auto").trim().toLowerCase() === "resend";
 const resendReady = () => hasResend() && !!process.env.RESEND_FROM;
 const channelMode = (channel) => {
+  if (channel === "phone") return hasSecureOtp() ? "live" : "off";
   if (channel !== "email") return "off";
   if (resendRequired()) return resendReady() ? "live" : "off";
   if (hasResend() || hasSmtp()) return "live";
@@ -28,6 +30,16 @@ const codeLine = (code) =>
 
 // Code bhejo. { mode: "live" | "test" } lautata hai; band channel pe throw.
 const sendOtp = async (channel, target, code, purpose = "checkout") => {
+  if (channel === "phone") {
+    if (!hasSecureOtp()) throw Object.assign(new Error("Phone verification is not configured. Set SECUREOTP_API_KEY and SECUREOTP_APP on the server."), { status: 503 });
+    const params = new URLSearchParams({ API: process.env.SECUREOTP_API_KEY, PHONE: target, OTP: code, APP: process.env.SECUREOTP_APP });
+    const response = await fetch(`https://api.secureotp.cc/?${params}`, { signal: AbortSignal.timeout(10_000) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || String(result.status || "").toUpperCase() !== "SUCCESS") {
+      throw Object.assign(new Error("Phone OTP provider rejected the request"), { status: 502 });
+    }
+    return { mode: "live" };
+  }
   if (channel === "email" && resendRequired()) {
     if (!hasResend()) {
       throw Object.assign(new Error("OTP_EMAIL_PROVIDER=resend requires RESEND_API_KEY on the hosted service"), { status: 503 });

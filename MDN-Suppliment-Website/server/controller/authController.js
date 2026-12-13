@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
 const LoginOtp = require("../models/LoginOtp");
+const PhoneLoginOtp = require("../models/PhoneLoginOtp");
 const { sendWelcomeEmail, sendLoginAlertEmail } = require("../utils/emails");
 const { sendOtp } = require("../utils/otpSender");
 
@@ -24,11 +25,12 @@ const issueSession = async (user, req, res) => {
   user.refreshToken = refreshToken;
   user.lastLogin = new Date();
   await user.save();
-  if (isNewAccount) sendWelcomeEmail(user);
-  else sendLoginAlertEmail(user, { userAgent: req.get("user-agent") });
+  const hasDeliverableEmail = !user.email.endsWith("@phone-login.mdn.invalid");
+  if (hasDeliverableEmail && isNewAccount) sendWelcomeEmail(user);
+  else if (hasDeliverableEmail) sendLoginAlertEmail(user, { userAgent: req.get("user-agent") });
   return res.json({
     success: true,
-    data: { id: user._id, name: user.name, email: user.email, role: user.role, avatar: user.avatar },
+    data: { id: user._id, name: user.name, email: hasDeliverableEmail ? user.email : null, phone: user.phone || null, role: user.role, avatar: user.avatar },
     accessToken,
     refreshToken,
   });
@@ -120,6 +122,65 @@ exports.verifyEmailLoginCode = async (req, res) => {
     return await issueSession(user, req, res);
   } catch (err) {
     console.error("Email login OTP verify failed:", err.message);
+    return res.status(500).json({ success: false, message: "Sign-in failed. Please try again." });
+  }
+};
+
+// POST /api/auth/phone/send — phone number is normalized by the request schema.
+exports.sendPhoneLoginCode = async (req, res) => {
+  const phone = req.body.phone;
+  try {
+    const existing = await PhoneLoginOtp.findOne({ phone });
+    if (existing && Date.now() - existing.lastSentAt.getTime() < LOGIN_OTP_RESEND_MS) {
+      const wait = Math.ceil((LOGIN_OTP_RESEND_MS - (Date.now() - existing.lastSentAt.getTime())) / 1000);
+      return res.status(429).json({ success: false, message: `Please wait ${wait}s before requesting a new code` });
+    }
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    const now = new Date();
+    await PhoneLoginOtp.findOneAndUpdate({ phone }, {
+      codeHash: hashLoginCode(phone, code),
+      expiresAt: new Date(now.getTime() + LOGIN_OTP_TTL_MS),
+      attempts: 0,
+      lastSentAt: now,
+    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    await sendOtp("phone", phone, code, "login");
+    return res.json({ success: true, message: "A sign-in code has been sent to your phone.", data: { sent: true, expiresIn: LOGIN_OTP_TTL_MS / 1000, resendIn: LOGIN_OTP_RESEND_MS / 1000 } });
+  } catch (err) {
+    await PhoneLoginOtp.deleteOne({ phone }).catch(() => {});
+    console.error("Phone login OTP send failed:", err.message);
+    return res.status(err.status || 502).json({ success: false, message: err.status ? err.message : "We couldn't send a code. Please try again." });
+  }
+};
+
+// POST /api/auth/phone/verify — consume a one-use code then issue the usual session.
+exports.verifyPhoneLoginCode = async (req, res) => {
+  const phone = req.body.phone;
+  const { code } = req.body;
+  try {
+    const otp = await PhoneLoginOtp.findOne({ phone });
+    if (!otp || otp.expiresAt < new Date()) return res.status(400).json({ success: false, message: "Invalid or expired code. Request a new code and try again." });
+    if (otp.attempts >= LOGIN_OTP_MAX_ATTEMPTS) return res.status(429).json({ success: false, message: "Too many wrong attempts. Request a new code." });
+    if (!matchingHash(otp.codeHash, hashLoginCode(phone, code))) {
+      const updated = await PhoneLoginOtp.findOneAndUpdate({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } }, { $inc: { attempts: 1 } }, { new: true });
+      const left = updated ? LOGIN_OTP_MAX_ATTEMPTS - updated.attempts : 0;
+      return res.status(updated && left ? 400 : 429).json({ success: false, message: left ? `Incorrect code. ${left} attempts left.` : "Too many wrong attempts. Request a new code." });
+    }
+    const consumed = await PhoneLoginOtp.deleteOne({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } });
+    if (!consumed.deletedCount) return res.status(400).json({ success: false, message: "This code is no longer valid. Request a new code." });
+
+    let user = await User.findOne({ phone });
+    if (!user) {
+      user = new User({
+        name: `MDN Customer ${phone.slice(-4)}`,
+        phone,
+        email: `${phone}@phone-login.mdn.invalid`,
+        googleId: `phone_otp:${phone}`,
+      });
+      await user.save();
+    }
+    return await issueSession(user, req, res);
+  } catch (err) {
+    console.error("Phone login OTP verify failed:", err.message);
     return res.status(500).json({ success: false, message: "Sign-in failed. Please try again." });
   }
 };

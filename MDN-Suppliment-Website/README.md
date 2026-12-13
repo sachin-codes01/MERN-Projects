@@ -223,6 +223,7 @@ npm run seed:reviews
 - **Frontend** is deployed on [Vercel](https://vercel.com). Environment variables are set under Project Settings → Environment Variables, and a redeploy is triggered manually after any change since Vercel doesn't auto-redeploy on env var updates alone.
 - **Backend** is deployed on [Render](https://render.com). Environment variables are set under the service's Environment tab, which triggers an automatic redeploy on save.
 - **Hosted email OTP on Render Free:** Render Free blocks outbound SMTP ports, so add `OTP_EMAIL_PROVIDER=resend`, `RESEND_API_KEY` (from your Resend dashboard), and `RESEND_FROM=MDN <otp@your-verified-domain.com>` to the Render backend environment. Verify your sending domain in Resend and add its DNS records at your domain provider first. SMTP remains available for local development. The Resend API sends over HTTPS, and its Free plan currently includes 3,000 transactional emails per month with a 100-per-day limit.
+- **Phone OTP login:** Add `SECUREOTP_API_KEY` and `SECUREOTP_APP` to the backend environment. The key stays on the server; the app only makes a provider request after a user clicks “Send phone code.” The provider charges from its OTP balance per request, so don't use the live send button for testing unless you intend to spend a trial.
 - The Google Cloud Console OAuth Client must have the deployed frontend URL added under **Authorized JavaScript origins** for Google login to work in production.
 
 ## Tech Highlights

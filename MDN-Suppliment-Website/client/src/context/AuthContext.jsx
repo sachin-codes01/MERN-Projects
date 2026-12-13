@@ -102,6 +102,7 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async (credential) => completeLogin(await api.googleLogin(credential));
   const loginWithEmailOtp = async (email, code) => completeLogin(await api.verifyEmailLoginCode(email, code));
+  const loginWithPhoneOtp = async (phone, code) => completeLogin(await api.verifyPhoneLoginCode(phone, code));
 
   const logout = async () => {
     // Best-effort: invalidate the refresh token server-side so it can't be
@@ -121,7 +122,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, logout }}>
+    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, loginWithPhoneOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );

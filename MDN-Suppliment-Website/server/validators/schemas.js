@@ -168,6 +168,11 @@ const emailLoginVerifyBody = z.strictObject({
   email,
   code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
+const phoneLoginSendBody = z.strictObject({ phone });
+const phoneLoginVerifyBody = z.strictObject({
+  phone,
+  code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
 
 const { label: _label, ...shippingFields } = addressFields;
 const createRazorpayOrderBody = z.strictObject({
@@ -453,6 +458,8 @@ module.exports = {
   googleLoginBody,
   emailLoginSendBody,
   emailLoginVerifyBody,
+  phoneLoginSendBody,
+  phoneLoginVerifyBody,
   refreshBody,
   addressBody,
   addressUpdateBody,

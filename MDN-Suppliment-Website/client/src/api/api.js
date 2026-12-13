@@ -201,6 +201,8 @@ export const api = {
   googleLogin: (credential) => request("/auth/google", { method: "POST", body: { credential } }),
   sendEmailLoginCode: (email) => request("/auth/email/send", { method: "POST", body: { email } }),
   verifyEmailLoginCode: (email, code) => request("/auth/email/verify", { method: "POST", body: { email, code } }),
+  sendPhoneLoginCode: (phone) => request("/auth/phone/send", { method: "POST", body: { phone } }),
+  verifyPhoneLoginCode: (phone, code) => request("/auth/phone/verify", { method: "POST", body: { phone, code } }),
   getMe: (token) => request("/auth/me", { token }),
   logout: (token) => request("/auth/logout", { method: "POST", token }),
 
