@@ -203,7 +203,7 @@ export const downloadReceipt = async (order) => {
   }
   setText(doc, { font: "InterSemi", size: 9, color: GREEN });
   doc.setCharSpace(3.2);
-  doc.text("MY DAILY NUTRITION", left, y + (logo ? 112 / logo.ratio : 30) + 16);
+  doc.text("MY DAILY NUTRITIONS", left, y + (logo ? 112 / logo.ratio : 30) + 16);
   doc.setCharSpace(0);
 
   setText(doc, { style: "bold", size: 26, color: INK });

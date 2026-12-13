@@ -199,13 +199,13 @@ export default function Navbar() {
           <span className="relative block h-9 w-[72px] sm:h-8 sm:w-16 min-[1500px]:h-10 min-[1500px]:w-20">
             <img
               src={mdnLogo}
-              alt="MDN — My Daily Nutrition"
+              alt="MDN — My Daily Nutritions"
               loading="eager"
               className="absolute left-1/2 top-1/2 h-[60px] w-auto -translate-x-1/2 -translate-y-1/2 sm:h-14 min-[1500px]:h-[68px]"
             />
           </span>
           <span className="label mt-1 whitespace-nowrap text-[8.5px] tracking-[0.2em] text-mdn-ink-muted sm:text-[8.5px] min-[1500px]:text-[10px]">
-            My Daily Nutrition
+            My Daily Nutritions
           </span>
         </Link>
 

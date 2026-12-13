@@ -8,31 +8,32 @@ const User = require("../models/User");
 const { otpSendBody, otpVerifyBody } = require("../validators/schemas");
 const { sendOtp, channelMode } = require("../utils/otpSender");
 
-// Checkout ka email OTP. Verify hone par email user ke account pe
-// "verified" list me jud jata hai — agli checkout pe dobara OTP nahi.
+// Checkout email/phone OTP. Verified targets are remembered on the account,
+// so the same contact only needs verification once.
 
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 min
 const RESEND_AFTER_MS = 30 * 1000; // 30 sec baad hi naya code
 const MAX_ATTEMPTS = 5;
-const MAX_VERIFIED = 10; // har list me itne hi yaad rakho
 
 const hashCode = (code, target) =>
   crypto.createHmac("sha256", process.env.JWT_SECRET).update(`${target}:${code}`).digest("hex");
 
 const sameHash = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-const LIST = { email: "verifiedEmails" };
+const LIST = { email: "verifiedEmails", phone: "verifiedPhones" };
 
 router.use(isAuth);
 
 // GET /api/otp/status — kaunse channel chalu hain + is user ke verified numbers/emails
 router.get("/status", async (req, res) => {
-  const user = await User.findById(req.user._id).select("verifiedEmails").lean();
+  const user = await User.findById(req.user._id).select("verifiedEmails verifiedPhones").lean();
   res.json({
     success: true,
     data: {
       email: { enabled: channelMode("email") !== "off", testMode: channelMode("email") === "test" },
+      phone: { enabled: channelMode("phone") !== "off", testMode: channelMode("phone") === "test" },
       verifiedEmails: user.verifiedEmails || [],
+      verifiedPhones: user.verifiedPhones || [],
     },
   });
 });
@@ -40,6 +41,11 @@ router.get("/status", async (req, res) => {
 // POST /api/otp/send { channel, target }
 router.post("/send", limits.otpSend, validate({ body: otpSendBody }), async (req, res) => {
   const { channel, target } = req.body;
+
+  const user = await User.findById(req.user._id).select(`${LIST[channel]}`).lean();
+  if ((user?.[LIST[channel]] || []).includes(target)) {
+    return res.json({ success: true, data: { alreadyVerified: true } });
+  }
 
   const existing = await OtpCode.findOne({ user: req.user._id, channel, target });
   if (existing && Date.now() - existing.lastSentAt.getTime() < RESEND_AFTER_MS) {
@@ -104,10 +110,8 @@ router.post("/verify", limits.otpVerify, validate({ body: otpVerifyBody }), asyn
     return res.status(400).json({ success: false, message: "This code is no longer valid. Please request a new one." });
   }
   // List me sabse naya aage, purane kat jayein
-  const user = await User.findById(req.user._id).select(`${LIST[channel]} checkoutOtpVerifiedEmail checkoutOtpVerifiedAt`);
-  user[LIST[channel]] = [target, ...(user[LIST[channel]] || []).filter((t) => t !== target)].slice(0, MAX_VERIFIED);
-  user.checkoutOtpVerifiedEmail = target;
-  user.checkoutOtpVerifiedAt = new Date();
+  const user = await User.findById(req.user._id).select(`${LIST[channel]}`);
+  user[LIST[channel]] = [target, ...(user[LIST[channel]] || []).filter((t) => t !== target)];
   await user.save({ validateModifiedOnly: true });
 
   res.json({ success: true, data: { verified: true, channel, target } });

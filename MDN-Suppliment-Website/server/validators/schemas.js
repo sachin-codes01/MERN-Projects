@@ -173,6 +173,21 @@ const phoneLoginVerifyBody = z.strictObject({
   phone,
   code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
+const profileDetailsBody = z.strictObject({ name: personName("Full name") });
+const profileContactTarget = (body, ctx) => {
+  const parsed = body.channel === "email" ? email.safeParse(body.target) : phone.safeParse(body.target);
+  if (!parsed.success) ctx.addIssue({ code: "custom", path: ["target"], message: parsed.error.issues[0].message });
+  else body.target = parsed.data;
+};
+const profileContactSendBody = z.strictObject({
+  channel: z.enum(["email", "phone"]),
+  target: z.string({ error: requiredOrType("Contact", "text") }).max(254),
+}).superRefine(profileContactTarget);
+const profileContactVerifyBody = z.strictObject({
+  channel: z.enum(["email", "phone"]),
+  target: z.string({ error: requiredOrType("Contact", "text") }).max(254),
+  code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+}).superRefine(profileContactTarget);
 
 const { label: _label, ...shippingFields } = addressFields;
 const createRazorpayOrderBody = z.strictObject({
@@ -420,21 +435,21 @@ const emptyBody = z.strictObject({});
 
 /* ---------------- OTP (checkout phone/email) ---------------- */
 
-// Sirf email OTP (phone OTP hata diya — SMS free nahi)
+// Checkout OTP channel-specific target validation and normalization
 const otpTarget = (b, ctx) => {
-  const r = email.safeParse(b.target);
+  const r = (b.channel === "email" ? email : phone).safeParse(b.target);
   if (!r.success) ctx.addIssue({ code: "custom", path: ["target"], message: r.error.issues[0].message });
   else b.target = r.data;
 };
 const otpSendBody = z
   .strictObject({
-    channel: z.enum(["email"], { error: "Only email verification is available" }),
+    channel: z.enum(["email", "phone"]),
     target: z.string({ error: requiredOrType("Email", "text") }).max(254),
   })
   .superRefine(otpTarget);
 const otpVerifyBody = z
   .strictObject({
-    channel: z.enum(["email"], { error: "Only email verification is available" }),
+    channel: z.enum(["email", "phone"]),
     target: z.string({ error: requiredOrType("Email", "text") }).max(254),
     code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
   })
@@ -460,6 +475,9 @@ module.exports = {
   emailLoginVerifyBody,
   phoneLoginSendBody,
   phoneLoginVerifyBody,
+  profileDetailsBody,
+  profileContactSendBody,
+  profileContactVerifyBody,
   refreshBody,
   addressBody,
   addressUpdateBody,

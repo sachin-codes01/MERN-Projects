@@ -28,6 +28,10 @@ export default function Login() {
 
   const finishLogin = (userData) => {
     success(`Welcome, ${userData.name?.split(" ")[0] || "there"}!`);
+    if (userData.needsProfileSetup) {
+      navigate("/profile", { replace: true, state: { completeProfile: true, returnTo: redirectTo } });
+      return;
+    }
     navigate(redirectTo, { replace: true });
   };
 
@@ -116,7 +120,8 @@ export default function Login() {
             maxLength={channel === "email" ? 254 : 16}
             value={channel === "email" ? email : phone}
             onChange={(e) => {
-              channel === "email" ? setEmail(e.target.value) : setPhone(e.target.value);
+              if (channel === "email") setEmail(e.target.value);
+              else setPhone(e.target.value);
               if (step === "code") {
                 setStep("email");
                 setCode("");

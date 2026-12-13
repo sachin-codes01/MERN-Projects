@@ -74,7 +74,7 @@ const sendWelcomeEmail = (user) =>
       title: "Welcome to MDN",
       footerNote: ACCOUNT_FOOTER,
       body: `${hi(user.name)}
-        ${paragraph("Thanks for creating an account with MDN – My Daily Nutrition. You can now check out faster, track your orders and save your addresses.")}
+        ${paragraph("Thanks for creating an account with MDN – My Daily Nutritions. You can now check out faster, track your orders and save your addresses.")}
         ${paragraph("Every MDN product is lab tested, and orders placed before 1 PM ship the same day.")}
         ${button(SITE_URL + "/products", "Browse products")}`,
     })

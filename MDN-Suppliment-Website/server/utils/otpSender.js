@@ -62,13 +62,17 @@ const sendOtp = async (channel, target, code, purpose = "checkout") => {
   if (channel === "email") {
     const subject = `${code} is your MDN verification code`;
     const text = `Your MDN verification code is ${code}. It expires in 10 minutes. Never share this code.`;
-    const intro = purpose === "login" ? "Use this code to sign in to your MDN account:" : "Use this code to verify your email address at checkout:";
+    const intro = purpose === "login"
+      ? "Use this code to sign in to your MDN account:"
+      : purpose === "profile"
+        ? "Use this code to verify your new sign-in email:"
+        : "Use this code to verify your email address at checkout:";
     const html = `<div style="max-width:560px;margin:24px auto;padding:28px;font-family:Arial,Helvetica,sans-serif;color:${C.ink};border:1px solid #e6e1d6;border-radius:8px">
       <h1 style="margin:0 0 20px;font-size:22px">Your MDN verification code</h1>
       ${paragraph("Hi,")}${paragraph(intro)}${codeLine(code)}
       ${paragraph("The code expires in 10 minutes. Please don't share it with anyone — MDN will never ask you for it.")}
       ${paragraph("If you didn't request this code, you can ignore this email.")}
-      <p style="margin:28px 0 0;font-size:12px;color:${C.muted}">MDN – My Daily Nutrition</p>
+      <p style="margin:28px 0 0;font-size:12px;color:${C.muted}">MDN – My Daily Nutritions</p>
     </div>`;
 
     if (resendReady() && (resendRequired() || hasResend())) {

@@ -127,7 +127,7 @@ export default function Orders() {
     setReceiptId(order._id);
     try {
       await downloadReceipt(order);
-    } catch (err) {
+    } catch {
       toastError("Could not generate the receipt. Please try again.");
     } finally {
       setReceiptId(null);

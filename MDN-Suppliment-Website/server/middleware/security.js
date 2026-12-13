@@ -35,7 +35,11 @@ const rejectMongoOperators = (req, res, next) => {
    Production: sirf CLIENT_ORIGINS (comma-separated env) + Vercel site.
    Dev: koi bhi localhost port aur ghar ke Wi-Fi (LAN) wale address bhi —
    taaki phone se 192.168.x.x pe test ho sake. */
-const DEFAULT_ORIGINS = ["https://mdn-my-daily-nutrition.vercel.app"];
+const DEFAULT_ORIGINS = [
+  "https://mydailynutritions.com",
+  "https://www.mydailynutritions.com",
+  "https://mdn-my-daily-nutrition.vercel.app",
+];
 const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 
 const allowedOrigins = () => [
@@ -95,6 +99,8 @@ const limits = {
   emailLoginVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
   phoneLoginSend: limiter(60 * MIN, 10, "Too many codes requested. Please try again in an hour."),
   phoneLoginVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
+  profileContactSend: limiter(60 * MIN, 10, "Too many verification codes requested. Please try again later."),
+  profileContactVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
 };
 
 module.exports = { rejectMongoOperators, corsOptions, limits };

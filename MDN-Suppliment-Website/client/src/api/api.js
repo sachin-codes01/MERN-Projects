@@ -247,6 +247,9 @@ export const api = {
 
   // ---------- USER ADDRESSES ----------
   getMyAddresses: (token) => request("/users/me/addresses", { token }),
+  updateProfileDetails: (token, payload) => request("/users/me/profile", { method: "PUT", body: payload, token }),
+  sendProfileContactCode: (token, channel, target) => request("/users/me/profile/contact/send", { method: "POST", body: { channel, target }, token }),
+  verifyProfileContactCode: (token, channel, target, code) => request("/users/me/profile/contact/verify", { method: "POST", body: { channel, target, code }, token }),
   addAddress: (token, payload) =>
     request("/users/me/addresses", { method: "POST", body: payload, token }),
   updateAddress: (token, addressId, payload) =>
@@ -285,7 +288,7 @@ export const api = {
   adminPermanentlyDeleteProduct: (token, id) =>
     request(`/admin/products/${id}/permanent`, { method: "DELETE", token }), // irreversible
 
-  // ---------- CHECKOUT EMAIL OTP ----------
+  // ---------- CHECKOUT EMAIL/PHONE OTP ----------
   otpStatus: (token) => request("/otp/status", { token }),
   sendOtp: (token, channel, target) => request("/otp/send", { method: "POST", body: { channel, target }, token }),
   verifyOtp: (token, channel, target, code) =>

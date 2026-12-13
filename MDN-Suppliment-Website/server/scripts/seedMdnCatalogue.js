@@ -683,7 +683,7 @@ async function main() {
       expiryDate: EXP,
       ratingsAverage: 0,
       ratingsCount: 0,
-      seo: { metaTitle: `${p.name} — Buy Online | MDN My Daily Nutrition`, metaDescription: p.shortDescription },
+      seo: { metaTitle: `${p.name} — Buy Online | MDN My Daily Nutritions`, metaDescription: p.shortDescription },
     });
   }
   console.log(`Inserted ${P.length} products.`);

@@ -20,7 +20,7 @@ const MOBILE_SLIDES = [mobileBannerVideo, collagenVideo, preWorkoutVideo, wheyVi
 
 // Banner ke neeche wali trust row ke paanch points.
 const TRUST_ITEMS = [
-  { value: "11+", label: "Happy Customers", Icon: PersonOutlineRoundedIcon },
+  { value: "11K+", label: "Happy Customers", Icon: PersonOutlineRoundedIcon },
   { value: "50K+", label: "Orders Delivered", Icon: Inventory2OutlinedIcon },
   { value: "Fast", label: "& Safe Delivery", Icon: LocalShippingOutlinedIcon },
   { value: "100%", label: "Secure Payment", Icon: LockOutlinedIcon },

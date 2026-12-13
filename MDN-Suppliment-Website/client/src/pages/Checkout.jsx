@@ -28,6 +28,7 @@ export default function Checkout() {
   const [addresses, setAddresses] = useState([]);
   const [otpStatus, setOtpStatus] = useState(null);
   const [checkoutOtpVerifiedEmail, setCheckoutOtpVerifiedEmail] = useState("");
+  const [checkoutOtpVerifiedPhone, setCheckoutOtpVerifiedPhone] = useState("");
   const [checkoutStep, setCheckoutStep] = useState("details");
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -66,7 +67,7 @@ export default function Checkout() {
     Promise.all([
       api.getCart(token),
       api.getMyAddresses(token),
-      api.otpStatus(token).catch(() => ({ data: { email: { enabled: false, testMode: false }, verifiedEmails: [] } })),
+      api.otpStatus(token).catch(() => ({ data: { email: { enabled: false, testMode: false }, phone: { enabled: false, testMode: false }, verifiedEmails: [], verifiedPhones: [] } })),
     ])
       .then(([cartData, addrData, otpData]) => {
         setCart(cartData.data);
@@ -79,7 +80,7 @@ export default function Checkout() {
           applyAddressToForm(def);
           setSaveAddress(false); // existing address — don't save it again
         } else {
-          setForm((f) => ({ ...f, fullName: user?.name || "", email: user?.email || "" }));
+          setForm((f) => ({ ...f, fullName: user?.name || "", email: user?.email || "", phone: user?.phone || "" }));
           setSaveAddress(true); // no saved address yet, so the new one will be saved
         }
       })
@@ -93,7 +94,7 @@ export default function Checkout() {
       ...emptyForm,
       fullName: addr?.fullName || user?.name || "",
       email: user?.email || "",
-      phone: addr?.phone || "",
+      phone: addr?.phone || user?.phone || "",
       line1: addr?.line1 || "",
       line2: addr?.line2 || "",
       city: addr?.city || "",
@@ -115,7 +116,7 @@ export default function Checkout() {
 
     if (id === "") {
       // "Enter a new address" chosen
-      setForm({ ...emptyForm, fullName: user?.name || "", email: user?.email || "" });
+      setForm({ ...emptyForm, fullName: user?.name || "", email: user?.email || "", phone: user?.phone || "" });
       setSaveAddress(true);
       return;
     }
@@ -183,7 +184,9 @@ export default function Checkout() {
   // "error" (network) pe rokte nahi — server payment se pehle khud check karta hai
   const deliveryOk = delivery.status === "available" || delivery.status === "error";
   const checkoutEmail = form.email.trim().toLowerCase();
-  const emailVerified = checkoutOtpVerifiedEmail === checkoutEmail;
+  const checkoutPhone = form.phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").replace(/^0(?=\d{10}$)/, "");
+  const emailVerified = checkoutOtpVerifiedEmail === checkoutEmail || (otpStatus?.verifiedEmails || []).includes(checkoutEmail);
+  const phoneVerified = checkoutOtpVerifiedPhone === checkoutPhone || (otpStatus?.verifiedPhones || []).includes(checkoutPhone);
   const canContinue = formValid && deliveryOk;
 
   const deliveryStatus =
@@ -263,13 +266,13 @@ export default function Checkout() {
       return;
     }
     if (delivery.status === "checking") return; // check pura hone do
-    setCheckoutStep("verify");
+    setCheckoutStep(emailVerified && phoneVerified ? "payment" : "verify");
   };
 
   const handlePayment = async () => {
     if (payLockRef.current) return;
     setError("");
-    if (!emailVerified) {
+    if (!emailVerified || !phoneVerified) {
       setCheckoutStep("verify");
       return;
     }
@@ -385,35 +388,52 @@ export default function Checkout() {
           <section className="card mt-6 space-y-5 p-5 sm:p-7">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mdn-green">Step 2 of 3</p>
-              <h3 className="mt-2 font-heading text-2xl font-semibold text-mdn-ink">Verify your email</h3>
-              <p className="mt-2 text-sm text-mdn-gray">Verify your email to place the order. We’ll send a one-time code to:</p>
-              <p className="mt-2 break-all font-semibold text-mdn-ink">{checkoutEmail}</p>
+              <h3 className="mt-2 font-heading text-2xl font-semibold text-mdn-ink">Verify your contact details</h3>
+              <p className="mt-2 text-sm text-mdn-gray">We’ll remember each verified email and phone, so you won’t need to verify the same contact again on future orders.</p>
             </div>
 
             {otpStatus?.email?.enabled ? (
-              <>
-                <OtpVerify
-                  channel="email"
-                  target={checkoutEmail}
-                  valid={!rules.email(checkoutEmail)}
-                  verified={emailVerified}
-                  testMode={otpStatus.email.testMode}
-                  token={token}
-                  onVerified={(verifiedEmail) => {
-                    setCheckoutOtpVerifiedEmail(verifiedEmail);
-                    setCheckoutStep("payment");
-                  }}
-                />
-                {emailVerified && (
-                  <button type="button" onClick={() => setCheckoutStep("payment")} className="btn-primary w-full sm:w-auto">
-                    Continue to payment
-                  </button>
-                )}
-              </>
+              <OtpVerify
+                channel="email"
+                target={checkoutEmail}
+                valid={!rules.email(checkoutEmail)}
+                verified={emailVerified}
+                testMode={otpStatus.email.testMode}
+                token={token}
+                onVerified={(verifiedEmail) => {
+                  setCheckoutOtpVerifiedEmail(verifiedEmail);
+                  setOtpStatus((current) => ({ ...current, verifiedEmails: [...new Set([...(current?.verifiedEmails || []), verifiedEmail])] }));
+                }}
+              />
             ) : (
               <p role="alert" className="rounded-md border border-mdn-danger/30 bg-mdn-danger/5 p-3 text-sm text-mdn-danger">
                 Email verification is temporarily unavailable. Please try again later.
               </p>
+            )}
+
+            {otpStatus?.phone?.enabled ? (
+              <OtpVerify
+                channel="phone"
+                target={checkoutPhone}
+                valid={!rules.phone(checkoutPhone)}
+                verified={phoneVerified}
+                testMode={otpStatus.phone.testMode}
+                token={token}
+                onVerified={(verifiedPhone) => {
+                  setCheckoutOtpVerifiedPhone(verifiedPhone);
+                  setOtpStatus((current) => ({ ...current, verifiedPhones: [...new Set([...(current?.verifiedPhones || []), verifiedPhone])] }));
+                }}
+              />
+            ) : (
+              <p role="alert" className="rounded-md border border-mdn-danger/30 bg-mdn-danger/5 p-3 text-sm text-mdn-danger">
+                Phone verification is temporarily unavailable. Please try again later.
+              </p>
+            )}
+
+            {emailVerified && phoneVerified && (
+              <button type="button" onClick={() => setCheckoutStep("payment")} className="btn-primary w-full sm:w-auto">
+                Continue to payment
+              </button>
             )}
 
             <button type="button" onClick={() => setCheckoutStep("details")} className="btn-secondary w-full sm:w-auto">
@@ -425,7 +445,7 @@ export default function Checkout() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mdn-green">Step 3 of 3</p>
               <h3 className="mt-2 font-heading text-2xl font-semibold text-mdn-ink">Choose payment</h3>
-              <p className="mt-2 text-sm text-mdn-gray">Your email is verified. Continue securely with Razorpay.</p>
+              <p className="mt-2 text-sm text-mdn-gray">Your email and phone are verified. Continue securely with Razorpay.</p>
             </div>
 
             <div className="rounded-xl border border-mdn-green/30 bg-mdn-green/5 p-4">
@@ -438,7 +458,7 @@ export default function Checkout() {
               {placing ? "Opening Razorpay…" : `Pay ₹${cart.total} with Razorpay`}
             </button>
             <button type="button" onClick={() => setCheckoutStep("verify")} disabled={placing} className="btn-secondary w-full sm:w-auto">
-              Back to email verification
+              Back to contact verification
             </button>
           </section>
         )}

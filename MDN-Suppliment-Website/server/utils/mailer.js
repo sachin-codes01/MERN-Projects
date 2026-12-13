@@ -146,7 +146,7 @@ const layout = ({ preheader = "", title = "", body = "", footerNote = "", unsubs
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light only">
-  <title>MDN – My Daily Nutrition</title>
+  <title>MDN – My Daily Nutritions</title>
 </head>
 <body style="margin:0;padding:0;background:${C.page}">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
@@ -159,7 +159,7 @@ const layout = ({ preheader = "", title = "", body = "", footerNote = "", unsubs
             <table role="presentation" cellpadding="0" cellspacing="0"><tr>
               <td valign="middle" style="padding-right:14px"><img src="cid:${LOGO_CID}" width="84" alt="MDN" style="display:block;width:84px;height:auto;border:0"></td>
               <td valign="middle" style="padding-left:14px;border-left:1px solid ${C.border}">
-                <div style="font-size:17px;font-weight:bold;color:${C.ink};line-height:1.2">My Daily Nutrition</div>
+                <div style="font-size:17px;font-weight:bold;color:${C.ink};line-height:1.2">My Daily Nutritions</div>
               </td>
             </tr></table>
           </a>
@@ -175,7 +175,7 @@ const layout = ({ preheader = "", title = "", body = "", footerNote = "", unsubs
           ${footerNote ? `${footerNote}<br>` : ""}
           ${unsubscribeUrl ? `Don't want product updates? <a href="${unsubscribeUrl}" style="color:${C.muted}">Unsubscribe</a>.<br>` : ""}
           Need help? Visit <a href="${SITE_URL}/support" style="color:${C.muted}">Customer Support</a>.<br>
-          MDN – My Daily Nutrition, India
+          MDN – My Daily Nutritions, India
         </td></tr>
       </table>
     </td></tr>
@@ -187,7 +187,7 @@ const sendMail = async ({ to, subject, text, attachments = [], ...content }) => 
   if (!isMailConfigured() || !to) return { skipped: true };
   const sendStartedAt = Date.now();
   await getTransporter().sendMail({
-    from: process.env.SMTP_FROM || `"MDN – My Daily Nutrition" <${process.env.SMTP_USER}>`,
+    from: process.env.SMTP_FROM || `"MDN – My Daily Nutritions" <${process.env.SMTP_USER}>`,
     to,
     subject,
     text,

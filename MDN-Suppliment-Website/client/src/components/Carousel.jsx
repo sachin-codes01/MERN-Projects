@@ -72,10 +72,10 @@ const Carousel = forwardRef(function Carousel({
   const isAnimatingRef = useRef(false);
   const animationLockTimeoutRef = useRef(null);
 
-  const clearAnimationLock = () => {
+  const clearAnimationLock = useCallback(() => {
     isAnimatingRef.current = false;
     clearTimeout(animationLockTimeoutRef.current);
-  };
+  }, []);
 
   // Fallback safety net for a `transitionend` that never fires (tab
   // backgrounded mid-animation, a dropped frame under load, etc). The
@@ -88,7 +88,7 @@ const Carousel = forwardRef(function Carousel({
   // always snaps off whatever the CURRENT value turns out to be — using
   // the functional form of setPosition rather than the stale value
   // captured when the timeout was scheduled.
-  const scheduleAnimationLock = () => {
+  const scheduleAnimationLock = useCallback(() => {
     animationLockTimeoutRef.current = setTimeout(() => {
       isAnimatingRef.current = false;
       setPosition((p) => {
@@ -103,7 +103,7 @@ const Carousel = forwardRef(function Carousel({
         return p;
       });
     }, TRANSITION_MS + 150);
-  };
+  }, [count]);
 
   const realIndex = count > 1 ? (((position - 1) % count) + count) % count : 0;
   // Hard safety net: even if some other edge case leaves `position`
@@ -112,7 +112,7 @@ const Carousel = forwardRef(function Carousel({
   // instead of sliding into the empty space beyond the last rendered slide.
   const clampedPosition = Math.min(Math.max(position, 0), count + 1);
 
-  const stopAutoplay = () => clearInterval(timerRef.current);
+  const stopAutoplay = useCallback(() => clearInterval(timerRef.current), []);
   const startAutoplay = useCallback(() => {
     stopAutoplay();
     if (autoPlay && count > 1) {
@@ -124,7 +124,7 @@ const Carousel = forwardRef(function Carousel({
         scheduleAnimationLock();
       }, interval);
     }
-  }, [autoPlay, interval, count]);
+  }, [autoPlay, interval, count, scheduleAnimationLock, stopAutoplay]);
 
   useEffect(() => {
     startAutoplay();
@@ -132,8 +132,7 @@ const Carousel = forwardRef(function Carousel({
       stopAutoplay();
       clearTimeout(animationLockTimeoutRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startAutoplay]);
+  }, [startAutoplay, stopAutoplay]);
 
   // Landed on a clone frame (the seam) — snap invisibly to the matching
   // real position once the transition that got us there finishes.

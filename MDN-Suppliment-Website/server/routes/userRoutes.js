@@ -5,7 +5,8 @@ const User = require("../models/User");
 const { isValidSignature } = require("../utils/productUpdates");
 const { SITE_URL } = require("../utils/mailer");
 const validate = require("../middleware/validate");
-const { idParam, addressBody, addressUpdateBody } = require("../validators/schemas");
+const { limits } = require("../middleware/security");
+const { idParam, addressBody, addressUpdateBody, profileDetailsBody, profileContactSendBody, profileContactVerifyBody } = require("../validators/schemas");
 
 // Product-update emails ka unsubscribe — email se seedha click, bina login.
 // GET: link khole to; POST: Gmail ka one-click "Unsubscribe" button.
@@ -34,6 +35,10 @@ router.get("/unsubscribe", unsubscribe);
 router.post("/unsubscribe", unsubscribe);
 
 router.use(isAuth);
+
+router.put("/me/profile", validate({ body: profileDetailsBody }), ctrl.updateProfileDetails);
+router.post("/me/profile/contact/send", limits.profileContactSend, validate({ body: profileContactSendBody }), ctrl.sendProfileContactCode);
+router.post("/me/profile/contact/verify", limits.profileContactVerify, validate({ body: profileContactVerifyBody }), ctrl.verifyProfileContactCode);
 
 const addressParam = validate({ params: idParam("addressId", "Address") });
 

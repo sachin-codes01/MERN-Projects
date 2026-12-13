@@ -135,12 +135,12 @@ const Footer = () => {
               <span className="relative block h-8 w-16 sm:h-9 sm:w-20">
                 <img
                   src={mdnLogo}
-                  alt="MDN — My Daily Nutrition"
+                  alt="MDN — My Daily Nutritions"
                   className="absolute left-1/2 top-1/2 h-14 w-auto -translate-x-1/2 -translate-y-1/2 brightness-0 invert sm:h-16"
                 />
               </span>
               <p className="mt-4 max-w-[38ch] text-[14px] leading-relaxed text-[#b9c2a4]">
-                My Daily Nutrition — clean, tested supplements for every stage of your training.
+                My Daily Nutritions — clean, tested supplements for every stage of your training.
               </p>
               <div className="mt-5 flex gap-2.5">
                 {FOOTER_SOCIALS.map((social) => {
@@ -225,7 +225,7 @@ const Footer = () => {
             to near-black there and stays white in light mode. Same pairing
             the "Save X%" pills use. */}
         <div className="bg-mdn-orange-badge px-4 py-3 text-center text-xs text-mdn-badge-ink sm:px-6">
-          {"©"} {new Date().getFullYear()} MDN {"—"} My Daily Nutrition. All rights reserved.
+          {"©"} {new Date().getFullYear()} MDN {"—"} My Daily Nutritions. All rights reserved.
         </div>
       </footer>
     </>

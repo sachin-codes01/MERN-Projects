@@ -126,7 +126,7 @@ const buildReceiptPdf = async (order) => {
   doc.addImage(logo.data, "PNG", left, y, logoW, logoW / logo.ratio);
   setText(doc, { font: "InterSemi", size: 9, color: GREEN });
   doc.setCharSpace(3.2);
-  doc.text("MY DAILY NUTRITION", left, y + logoW / logo.ratio + 16);
+  doc.text("MY DAILY NUTRITIONS", left, y + logoW / logo.ratio + 16);
   doc.setCharSpace(0);
 
   setText(doc, { style: "bold", size: 26, color: INK });

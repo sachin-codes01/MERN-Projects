@@ -104,6 +104,22 @@ export function AuthProvider({ children }) {
   const loginWithEmailOtp = async (email, code) => completeLogin(await api.verifyEmailLoginCode(email, code));
   const loginWithPhoneOtp = async (phone, code) => completeLogin(await api.verifyPhoneLoginCode(phone, code));
 
+  const updateProfileDetails = async (payload) => {
+    const result = await api.updateProfileDetails(token, payload);
+    const updatedUser = { ...user, ...result.data };
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+    setUser(updatedUser);
+    return updatedUser;
+  };
+
+  const updateLoginContact = async (channel, target, code) => {
+    const result = await api.verifyProfileContactCode(token, channel, target, code);
+    const updatedUser = { ...user, ...result.data };
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+    setUser(updatedUser);
+    return updatedUser;
+  };
+
   const logout = async () => {
     // Best-effort: invalidate the refresh token server-side so it can't be
     // replayed later. Local session is cleared either way.
@@ -122,7 +138,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, loginWithPhoneOtp, logout }}>
+    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, loginWithPhoneOtp, updateProfileDetails, updateLoginContact, logout }}>
       {children}
     </AuthContext.Provider>
   );

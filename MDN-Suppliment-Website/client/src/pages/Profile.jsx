@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useTheme } from "../context/ThemeContext";
@@ -18,10 +18,25 @@ const emptyAddressForm = {
 };
 
 export default function Profile() {
-  const { token, user, logout } = useAuth();
+  const { token, user, logout, updateProfileDetails, updateLoginContact } = useAuth();
   const { success, error: toastError } = useToast();
   const { isDark } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const [profileOpen, setProfileOpen] = useState(Boolean(user?.needsProfileSetup));
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || "",
+  });
+  const [contactChannel, setContactChannel] = useState("");
+  const [contactTarget, setContactTarget] = useState("");
+  const [contactCode, setContactCode] = useState("");
+  const [contactStep, setContactStep] = useState("target");
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState("");
+  const [contactResendIn, setContactResendIn] = useState(0);
 
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +83,89 @@ export default function Profile() {
   useEffect(() => {
     setAvatarBroken(false);
   }, [user?.avatar]);
+
+  useEffect(() => {
+    if (user?.needsProfileSetup) setProfileOpen(true);
+    setProfileForm({
+      name: user?.name || "",
+    });
+  }, [user?.name, user?.needsProfileSetup]);
+
+  useEffect(() => {
+    if (contactResendIn <= 0) return undefined;
+    const timer = setTimeout(() => setContactResendIn((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [contactResendIn]);
+
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    if (profileSaving) return;
+    const nameError = rules.fullName(profileForm.name);
+    if (nameError) {
+      setProfileError(nameError);
+      return;
+    }
+    setProfileSaving(true);
+    setProfileError("");
+    try {
+      await updateProfileDetails({ name: profileForm.name.trim() });
+      setProfileOpen(false);
+      success("Profile details saved.");
+    } catch (err) {
+      setProfileError(err.message || "Couldn't save profile details.");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const openContactEditor = (channel) => {
+    setContactChannel(channel);
+    setContactTarget("");
+    setContactCode("");
+    setContactStep("target");
+    setContactError("");
+    setContactResendIn(0);
+  };
+
+  const sendContactCode = async () => {
+    if (contactBusy) return;
+    const value = contactTarget.trim();
+    const validationError = contactChannel === "email" ? rules.email(value) : rules.phone(value);
+    if (validationError) {
+      setContactError(validationError);
+      return;
+    }
+    setContactBusy(true);
+    setContactError("");
+    try {
+      const result = await api.sendProfileContactCode(token, contactChannel, value);
+      setContactStep("code");
+      setContactCode("");
+      setContactResendIn(result.data?.resendIn || 30);
+    } catch (err) {
+      setContactError(err.message || "Couldn't send a verification code.");
+    } finally {
+      setContactBusy(false);
+    }
+  };
+
+  const verifyContactCode = async () => {
+    if (contactBusy || contactCode.length !== 6) return;
+    setContactBusy(true);
+    setContactError("");
+    try {
+      await updateLoginContact(contactChannel, contactTarget.trim(), contactCode);
+      setContactChannel("");
+      setContactTarget("");
+      setContactCode("");
+      setContactStep("target");
+      success(`${contactChannel === "email" ? "Email" : "Phone number"} verified and updated.`);
+    } catch (err) {
+      setContactError(err.message || "That code couldn't be verified.");
+    } finally {
+      setContactBusy(false);
+    }
+  };
 
   const loadAddresses = () => {
     setLoading(true);
@@ -226,16 +324,138 @@ export default function Profile() {
             {user?.name?.[0]?.toUpperCase() || "U"}
           </div>
         )}
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-lg font-bold text-mdn-white">{user?.name}</p>
-          <p className="text-sm text-mdn-gray">{user?.email}</p>
+          <p className="mt-2 text-sm text-mdn-gray">Sign-in email: <span className="font-medium text-mdn-ink">{user?.email || "Not added"}</span></p>
+          <p className="mt-1 text-sm text-mdn-gray">Sign-in phone: <span className="font-medium text-mdn-ink">{user?.phone || "Not added"}</span></p>
           {user?.role && user.role !== "customer" && (
             <span className="mt-1 inline-block rounded-full bg-mdn-green/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-mdn-green">
               {user.role}
             </span>
           )}
         </div>
+        {!profileOpen && (
+          <button type="button" onClick={() => setProfileOpen(true)} className="btn-secondary !px-4 !py-2 text-xs">
+            Edit profile
+          </button>
+        )}
       </div>
+
+      {profileOpen && (
+        <form onSubmit={saveProfile} className="card mt-4 space-y-4 p-4 sm:p-5">
+          <div>
+            <h3 className="font-heading text-base font-semibold text-mdn-ink">
+              {user?.needsProfileSetup ? "Complete your profile" : "Profile details"}
+            </h3>
+            <p className="mt-1 text-sm text-mdn-gray">
+              Your sign-in email and phone are shown above. Adding or changing either requires an OTP sent to the new contact.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="profile-login-email" label="Sign-in email">
+              <input id="profile-login-email" type="email" value={user?.email || ""} readOnly placeholder="Not added" className={`${inputClass("")} cursor-not-allowed opacity-80`} />
+            </Field>
+            <Field id="profile-login-phone" label="Sign-in phone">
+              <input id="profile-login-phone" type="tel" value={user?.phone || ""} readOnly placeholder="Not added" className={`${inputClass("")} cursor-not-allowed opacity-80`} />
+            </Field>
+          </div>
+          <Field id="profile-name" label="Full name" error={profileError && rules.fullName(profileForm.name) ? profileError : ""}>
+            <input
+              id="profile-name"
+              type="text"
+              autoComplete="name"
+              maxLength={50}
+              required
+              value={profileForm.name}
+              onChange={(e) => { setProfileForm((current) => ({ ...current, name: e.target.value })); setProfileError(""); }}
+              className={inputClass(profileError && rules.fullName(profileForm.name))}
+            />
+          </Field>
+          {profileError && !rules.fullName(profileForm.name) && <p role="alert" className="text-sm text-mdn-danger">{profileError}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={profileSaving} className="btn-primary !px-6 text-sm disabled:opacity-50">
+              {profileSaving ? "Saving..." : "Save profile"}
+            </button>
+            {!user?.needsProfileSetup && (
+              <button type="button" onClick={() => { setProfileOpen(false); setProfileError(""); }} disabled={profileSaving} className="btn-secondary !px-6 text-sm">
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+
+      <div className="card mt-4 space-y-4 p-4 sm:p-5">
+        <div>
+          <h3 className="font-heading text-base font-semibold text-mdn-ink">Verified sign-in contacts</h3>
+          <p className="mt-1 text-sm text-mdn-gray">Email and phone are locked. We only update them after you verify a code sent to the new value.</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => openContactEditor("email")} className="btn-secondary !px-4 !py-2 text-xs">
+            {user?.email ? "Change sign-in email" : "Add sign-in email"}
+          </button>
+          <button type="button" onClick={() => openContactEditor("phone")} className="btn-secondary !px-4 !py-2 text-xs">
+            {user?.phone ? "Change sign-in phone" : "Add sign-in phone"}
+          </button>
+        </div>
+        {contactChannel && (
+          <div className="space-y-3 rounded-lg border border-mdn-border p-4">
+            <h4 className="font-semibold text-mdn-ink">{contactStep === "target" ? `Add or change sign-in ${contactChannel}` : `Verify ${contactChannel}`}</h4>
+            {contactStep === "target" ? (
+              <>
+                <label htmlFor="profile-contact-target" className="block text-sm font-medium text-mdn-ink">{contactChannel === "email" ? "New email address" : "New phone number"}</label>
+                <input
+                  id="profile-contact-target"
+                  type={contactChannel === "email" ? "email" : "tel"}
+                  autoComplete={contactChannel === "email" ? "email" : "tel"}
+                  value={contactTarget}
+                  onChange={(e) => { setContactTarget(e.target.value); setContactError(""); }}
+                  maxLength={contactChannel === "email" ? 254 : 16}
+                  placeholder={contactChannel === "email" ? "you@example.com" : "+91 98765 43210"}
+                  className={inputClass(contactError)}
+                />
+                <button type="button" onClick={sendContactCode} disabled={contactBusy} className="btn-primary !px-5 text-sm disabled:opacity-50">
+                  {contactBusy ? "Sending..." : "Send verification code"}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-mdn-gray">Enter the 6-digit code sent to <span className="font-semibold text-mdn-ink">{contactTarget}</span>.</p>
+                <input
+                  id="profile-contact-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={contactCode}
+                  onChange={(e) => { setContactCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setContactError(""); }}
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  className={inputClass(contactError)}
+                />
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={verifyContactCode} disabled={contactBusy || contactCode.length !== 6} className="btn-primary !px-5 text-sm disabled:opacity-50">
+                    {contactBusy ? "Verifying..." : "Verify and update"}
+                  </button>
+                  <button type="button" onClick={sendContactCode} disabled={contactBusy || contactResendIn > 0} className="btn-secondary !px-4 text-xs disabled:opacity-50">
+                    {contactResendIn > 0 ? `Resend in ${contactResendIn}s` : "Resend code"}
+                  </button>
+                </div>
+              </>
+            )}
+            {contactError && <p role="alert" className="text-sm text-mdn-danger">{contactError}</p>}
+            <button type="button" onClick={() => setContactChannel("")} disabled={contactBusy} className="text-xs text-mdn-gray hover:underline">Cancel</button>
+          </div>
+        )}
+      </div>
+
+      {location.state?.completeProfile && !user?.needsProfileSetup && (
+        <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm text-mdn-gray">You can add or change your sign-in email or phone above using OTP verification.</p>
+          <button type="button" onClick={() => navigate(location.state.returnTo || "/", { replace: true })} className="btn-primary !px-5 !py-2 text-sm">
+            Continue
+          </button>
+        </div>
+      )}
 
       {/* Appearance */}
       <div className="card mt-6 flex items-center justify-between p-5">

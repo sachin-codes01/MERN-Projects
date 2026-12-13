@@ -29,6 +29,8 @@ const userSchema = new mongoose.Schema(
     googleId: { type: String, required: true, unique: true },
     avatar: { type: String },
     phone: { type: String, unique: true, sparse: true },
+    // Existing accounts are considered complete; OTP-created accounts opt in to one-time setup.
+    profileSetupComplete: { type: Boolean, default: true },
     role: { type: String, enum: ["customer", "admin", "superadmin"], default: "customer" },
     addresses: [addressSchema],
     fitnessGoal: {
@@ -36,10 +38,9 @@ const userSchema = new mongoose.Schema(
       enum: ["weight_loss", "muscle_gain", "maintenance", "general_fitness"],
     },
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
-    // Checkout pe OTP se verify kiye emails — dobara OTP nahi maangte
+    // Checkout/profile OTP se verify kiye contacts — same email/phone dobara OTP nahi maangte
     verifiedEmails: { type: [String], default: [] },
-    checkoutOtpVerifiedEmail: { type: String, lowercase: true, trim: true },
-    checkoutOtpVerifiedAt: { type: Date },
+    verifiedPhones: { type: [String], default: [] },
     // Naye product waale (promotional) emails — unsubscribe link se band.
     // Order/account emails is se band nahi hote.
     productEmails: { type: Boolean, default: true },

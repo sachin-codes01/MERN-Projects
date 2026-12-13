@@ -30,7 +30,17 @@ const issueSession = async (user, req, res) => {
   else if (hasDeliverableEmail) sendLoginAlertEmail(user, { userAgent: req.get("user-agent") });
   return res.json({
     success: true,
-    data: { id: user._id, name: user.name, email: hasDeliverableEmail ? user.email : null, phone: user.phone || null, role: user.role, avatar: user.avatar },
+    data: {
+      id: user._id,
+      name: user.name,
+      email: hasDeliverableEmail ? user.email : null,
+      phone: user.phone || null,
+      verifiedEmails: user.verifiedEmails || [],
+      verifiedPhones: user.verifiedPhones || [],
+      needsProfileSetup: user.profileSetupComplete === false,
+      role: user.role,
+      avatar: user.avatar,
+    },
     accessToken,
     refreshToken,
   });
@@ -116,8 +126,11 @@ exports.verifyEmailLoginCode = async (req, res) => {
     if (!user) {
       const localPart = email.split("@")[0].replace(/[._+-]+/g, " ").replace(/\s+/g, " ").trim();
       const name = localPart.split(" ").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ").slice(0, 100) || "MDN Customer";
-      user = new User({ name, email, googleId: `email_otp:${email}` });
+      user = new User({ name, email, googleId: `email_otp:${email}`, profileSetupComplete: false, verifiedEmails: [email] });
       await user.save();
+    } else if (!(user.verifiedEmails || []).includes(email)) {
+      user.verifiedEmails = [...(user.verifiedEmails || []), email];
+      await user.save({ validateModifiedOnly: true });
     }
     return await issueSession(user, req, res);
   } catch (err) {
@@ -175,8 +188,13 @@ exports.verifyPhoneLoginCode = async (req, res) => {
         phone,
         email: `${phone}@phone-login.mdn.invalid`,
         googleId: `phone_otp:${phone}`,
+        profileSetupComplete: false,
+        verifiedPhones: [phone],
       });
       await user.save();
+    } else if (!(user.verifiedPhones || []).includes(phone)) {
+      user.verifiedPhones = [...(user.verifiedPhones || []), phone];
+      await user.save({ validateModifiedOnly: true });
     }
     return await issueSession(user, req, res);
   } catch (err) {

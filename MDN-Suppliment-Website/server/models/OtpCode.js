@@ -6,8 +6,8 @@ const mongoose = require("mongoose");
 const otpCodeSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    channel: { type: String, enum: ["email"], required: true },
-    target: { type: String, required: true, maxlength: 254 }, // lowercase email
+    channel: { type: String, enum: ["email", "phone"], required: true },
+    target: { type: String, required: true, maxlength: 254 }, // lowercase email or normalized mobile number
     codeHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     attempts: { type: Number, default: 0 }, // galat code kitni baar daala

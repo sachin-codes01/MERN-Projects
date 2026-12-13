@@ -1,4 +1,4 @@
-# MDN – My Daily Nutrition
+# MDN – My Daily Nutritions
 
 A full-stack e-commerce platform for supplements and fitness nutrition, built on the MERN stack (MongoDB, Express, React, Node.js). Includes a customer-facing storefront and a full admin panel for managing products, orders, coupons, users, and enquiries.
 
@@ -25,7 +25,9 @@ A full-stack e-commerce platform for supplements and fitness nutrition, built on
 - Guest cart (no login required) that syncs to a persistent cart after login
 - Coupon codes — percentage and flat discounts with min-order value, max-discount cap, and expiry
 - Online payments via **Razorpay**, with server-side signature verification
-- Profile page showing account info (name, email, avatar) with full address management — add, edit, and delete saved addresses
+- Email and phone OTP sign-in, one-time profile setup for new OTP accounts, and OTP-verified sign-in contact changes
+- Checkout email and phone verification remembered per contact, so repeat orders don't request the same OTP again
+- Profile page showing account info (name, email, phone, avatar) with full address management — add, edit, and delete saved addresses
 - Address picker at checkout to ship to any saved address, or enter a new one on the fly
 - Order tracking with a visual status timeline, and order cancellation for eligible orders
 - Contact form (login-gated) that continues the conversation on WhatsApp, with a QR code fallback
@@ -178,6 +180,7 @@ The application will be available at `http://localhost:5173`.
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
+CLIENT_ORIGINS=https://mydailynutritions.com,https://www.mydailynutritions.com
 JWT_SECRET=your_jwt_secret
 JWT_REFRESH_SECRET=your_jwt_refresh_secret
 GOOGLE_CLIENT_ID=your_google_oauth_client_id
@@ -194,6 +197,9 @@ RESEND_FROM=MDN <otp@your-verified-domain.com>
 # events: payment.captured, payment.authorized, order.paid,
 #         refund.created, refund.processed, refund.failed)
 RAZORPAY_WEBHOOK_SECRET=your_razorpay_webhook_secret
+# Phone OTP (server only; never expose this key in Vite/client variables)
+SECUREOTP_API_KEY=your_secureotp_api_key
+SECUREOTP_APP=MyDailyNutritions
 ```
 
 ### Frontend (`client/.env`)
@@ -205,6 +211,12 @@ VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
 ```
 
 > Both `.env` files are excluded from version control using `.gitignore`.
+
+For Vercel, set `VITE_BASE_URL=https://api.mydailynutritions.com/api` and the
+matching `VITE_GOOGLE_CLIENT_ID` and `VITE_RAZORPAY_KEY_ID` for the live site.
+On Render, set `CLIENT_ORIGINS` to the exact comma-separated frontend origins
+that should be allowed to call the API. The two MY DAILY NUTRITIONS domains
+above are allowed by default; add any Vercel preview/custom domain you use.
 
 ## Seed Scripts
 
