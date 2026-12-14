@@ -13,12 +13,16 @@ const emptyForm = { name: "", dateOfBirth: "", phone: "", email: "", password: "
 const addressRuleSet = { line1: rules.line1, line2: rules.line2, pincode: rules.pincode, city: rules.city, district: rules.district, state: rules.state };
 const eighteenYearsAgo = () => {
   const today = new Date();
-  const cutoff = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
-  return `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(cutoff.getDate()).padStart(2, "0")}`;
+  const year = today.getUTCFullYear() - 18;
+  const month = String(today.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(Math.min(today.getUTCDate(), new Date(Date.UTC(year, today.getUTCMonth() + 1, 0)).getUTCDate())).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
 const validAdultDate = (value) => {
-  if (!value || value > eighteenYearsAgo()) return false;
-  const date = new Date(`${value}T00:00:00`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > eighteenYearsAgo()) return false;
+  // Date inputs use YYYY-MM-DD. Parse at UTC midnight so local timezones
+  // cannot shift an otherwise valid birthday to the previous calendar day.
+  const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
