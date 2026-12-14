@@ -33,10 +33,32 @@ const sendOtp = async (channel, target, code, purpose = "checkout") => {
   if (channel === "phone") {
     if (!hasSecureOtp()) throw Object.assign(new Error("Phone verification is not configured. Set SECUREOTP_API_KEY and SECUREOTP_APP on the server."), { status: 503 });
     const params = new URLSearchParams({ API: process.env.SECUREOTP_API_KEY, PHONE: target, OTP: code, APP: process.env.SECUREOTP_APP });
-    const response = await fetch(`https://api.secureotp.cc/?${params}`, { signal: AbortSignal.timeout(10_000) });
-    const result = await response.json().catch(() => ({}));
+    let response;
+    let result;
+    try {
+      response = await fetch(`https://api.secureotp.cc/?${params}`, { signal: AbortSignal.timeout(10_000) });
+      result = await response.json().catch(() => ({}));
+    } catch (err) {
+      console.error(`[otp] SECUREOTP request failed (${err.name || "network error"})`);
+      throw Object.assign(new Error("We couldn't connect to the phone SMS service. Please try again shortly."), { status: 424 });
+    }
     if (!response.ok || String(result.status || "").toUpperCase() !== "SUCCESS") {
-      throw Object.assign(new Error("Phone OTP provider rejected the request"), { status: 502 });
+      // Include only a short provider explanation; remove every request secret
+      // and recipient value before logging or returning it to the customer.
+      const providerMessage = String(result.message || result.error || "")
+        .replaceAll(process.env.SECUREOTP_API_KEY, "[redacted]")
+        .replaceAll(target, "[redacted]")
+        .replaceAll(code, "[redacted]")
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 160);
+      const providerStatus = String(result.status || "unknown").replace(/[^a-zA-Z0-9 _-]/g, "").slice(0, 40);
+      console.error(`[otp] SECUREOTP rejected request: HTTP ${response.status}, provider status ${providerStatus}${providerMessage ? `, message: ${providerMessage}` : ""}`);
+      throw Object.assign(
+        new Error(`Phone SMS was rejected by SECUREOTP (HTTP ${response.status}${providerStatus !== "unknown" ? `, ${providerStatus}` : ""})${providerMessage ? `: ${providerMessage}` : ". Check the API key, APP name, authorized server IP/domain, and balance in SECUREOTP."}`),
+        { status: 424 }
+      );
     }
     return { mode: "live" };
   }
