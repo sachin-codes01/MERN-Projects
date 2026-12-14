@@ -1,0 +1,15 @@
+.phone-otp-input-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 12px);
+  width: min(100%, 390px);
+  margin-inline: auto;
+}
+
+.phone-otp-input-row input {
+  aspect-ratio: 1;
+  height: auto;
+  padding: 0;
+  border-radius: 12px;
+  font-size: clamp(18px, 5vw, 24px);
+}

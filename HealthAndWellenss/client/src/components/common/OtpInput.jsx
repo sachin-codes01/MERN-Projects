@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import './OtpInput.css'
 
 const LENGTH = 6
 
@@ -54,7 +55,7 @@ const OtpInput = ({ value, onChange, onComplete, error = false, disabled = false
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-sm grid-cols-6 gap-1.5 sm:gap-3" onPaste={handlePaste}>
+    <div className="phone-otp-input-row" onPaste={handlePaste}>
       {digits.map((d, i) => (
         <input
           key={i}
@@ -68,9 +69,9 @@ const OtpInput = ({ value, onChange, onComplete, error = false, disabled = false
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(i, e)}
           onFocus={(e) => e.target.select()}
-          className={`h-12 w-full min-w-0 rounded-xl border-2 bg-white text-center text-xl font-semibold outline-none transition sm:h-14
-            ${error ? 'border-red-400 text-red-600' : d ? 'border-brand-500 text-brand-700' : 'border-brand-100'}
-            focus:border-brand-700 focus:ring-4 focus:ring-brand-100 disabled:opacity-60`}
+          className={`w-full min-w-0 border-2 bg-white text-center font-semibold outline-none transition
+            ${error ? 'border-red-400 text-red-600' : 'border-[#cbd5ce] text-brand-700'}
+            hover:border-black focus:border-black focus:ring-4 focus:ring-brand-100 disabled:opacity-60`}
         />
       ))}
     </div>

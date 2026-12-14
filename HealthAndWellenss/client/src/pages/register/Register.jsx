@@ -119,12 +119,12 @@ const Register = () => {
 
   return (
     <AuthShell maxWidth="max-w-full" compact>
-      <div className="auth-account-layout auth-account-layout--signup">
-        <aside className="auth-visual-panel">
+      <div className={`auth-account-layout auth-account-layout--signup ${step === 'personal' ? '' : 'auth-account-layout--form-only'}`}>
+        {step === 'personal' && <aside className="auth-visual-panel">
           <img src="/images/wellness-support-portrait.png" alt="A welcoming portrait for your wellness journey" fetchPriority="high" />
           <div className="auth-visual-shade" />
           <div className="auth-visual-copy"><span>Care that starts with you</span><h2>Make space for your wellbeing.</h2><p>Share only what helps us support you, one step at a time.</p></div>
-        </aside>
+        </aside>}
         <div className="auth-form-panel">
         <header className="auth-account-heading">
           <p className="auth-eyebrow">A warm welcome awaits</p>
