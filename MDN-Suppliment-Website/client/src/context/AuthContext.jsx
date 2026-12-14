@@ -101,8 +101,7 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithGoogle = async (credential) => completeLogin(await api.googleLogin(credential));
-  const loginWithEmailOtp = async (email, code) => completeLogin(await api.verifyEmailLoginCode(email, code));
-  const loginWithPhoneOtp = async (phone, code) => completeLogin(await api.verifyPhoneLoginCode(phone, code));
+  const loginWithPassword = async (phone, password) => completeLogin(await api.passwordLogin(phone, password));
 
   const updateProfileDetails = async (payload) => {
     const result = await api.updateProfileDetails(token, payload);
@@ -138,7 +137,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithEmailOtp, loginWithPhoneOtp, updateProfileDetails, updateLoginContact, logout }}>
+    <AuthContext.Provider value={{ token, user, cartSyncing, loginWithGoogle, loginWithPassword, updateProfileDetails, updateLoginContact, logout }}>
       {children}
     </AuthContext.Provider>
   );

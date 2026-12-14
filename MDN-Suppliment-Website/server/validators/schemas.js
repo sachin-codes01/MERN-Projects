@@ -63,6 +63,12 @@ const phone = z
   .string({ error: requiredOrType("Phone number", "text") })
   .transform(normalisePhone)
   .refine((v) => PHONE_RE.test(v), "Enter a valid 10-digit Indian mobile number (starting 6-9)");
+const email = z
+  .string({ error: requiredOrType("Email", "text") })
+  .trim()
+  .toLowerCase()
+  .max(254, "Email is too long")
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Enter a valid email address");
 
 const pincode = z
   .string({ error: requiredOrType("Pincode", "text") })
@@ -108,6 +114,28 @@ const idParam = (name = "id", label = "Id") => z.strictObject({ [name]: objectId
 const googleLoginBody = z.strictObject({
   credential: z.string({ error: requiredOrType("Google credential", "text") }).min(1).max(4096),
 });
+const password = z
+  .string({ error: requiredOrType("Password", "text") })
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be at most 128 characters")
+  .regex(/[A-Za-z]/, "Password must include a letter")
+  .regex(/\d/, "Password must include a number");
+const passwordLoginBody = z.strictObject({ phone, password: z.string().min(1).max(128) });
+const passwordResetTarget = (body, ctx) => {
+  const parsed = (body.channel === "email" ? email : phone).safeParse(body.target);
+  if (!parsed.success) ctx.addIssue({ code: "custom", path: ["target"], message: parsed.error.issues[0].message });
+  else body.target = parsed.data;
+};
+const passwordResetSendBody = z.strictObject({
+  channel: z.enum(["email", "phone"]),
+  target: z.string({ error: requiredOrType("Contact", "text") }).max(254),
+}).superRefine(passwordResetTarget);
+const passwordResetVerifyBody = z.strictObject({
+  channel: z.enum(["email", "phone"]),
+  target: z.string({ error: requiredOrType("Contact", "text") }).max(254),
+  code: z.string({ error: requiredOrType("Code", "text") }).trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  password,
+}).superRefine(passwordResetTarget);
 const refreshBody = z.strictObject({
   refreshToken: z.string({ error: requiredOrType("Refresh token", "text") }).min(1).max(1024),
 });
@@ -127,6 +155,31 @@ const addressFields = {
   pincode,
   country: z.literal("India", { error: "Only Indian addresses are supported" }).optional(),
 };
+
+const signupBody = z.strictObject({
+  name: personName("Full name"),
+  dateOfBirth: z.string({ error: requiredOrType("Date of birth", "text") })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your date of birth")
+    .refine((v) => {
+      const date = new Date(`${v}T00:00:00.000Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === v;
+    }, "Enter a valid date of birth")
+    .refine((v) => {
+      const dob = new Date(`${v}T00:00:00.000Z`);
+      const today = new Date();
+      let age = today.getUTCFullYear() - dob.getUTCFullYear();
+      if (today.getUTCMonth() < dob.getUTCMonth() || (today.getUTCMonth() === dob.getUTCMonth() && today.getUTCDate() < dob.getUTCDate())) age -= 1;
+      return age >= 18;
+    }, "You must be at least 18 years old to create an account"),
+  phone,
+  email,
+  address: z.strictObject(addressFields, { error: requiredOrType("Address", "an object") }),
+  password,
+}).superRefine((body, ctx) => {
+  if (body.address.phone !== body.phone) {
+    ctx.addIssue({ code: "custom", path: ["address", "phone"], message: "Address phone must match your verified account phone" });
+  }
+});
 
 const addressBody = z.strictObject({ ...addressFields, isDefault: z.boolean().optional() });
 // Edit: koi bhi field (e.g. sirf { isDefault: true } — "Set as default")
@@ -155,13 +208,6 @@ const couponBody = z.strictObject({
 });
 
 /* ---------------- Orders / payment ---------------- */
-
-const email = z
-  .string({ error: requiredOrType("Email", "text") })
-  .trim()
-  .toLowerCase()
-  .max(254, "Email is too long")
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Enter a valid email address");
 
 const emailLoginSendBody = z.strictObject({ email });
 const emailLoginVerifyBody = z.strictObject({
@@ -471,6 +517,10 @@ module.exports = {
   MAX_QTY_PER_LINE,
   idParam,
   googleLoginBody,
+  signupBody,
+  passwordLoginBody,
+  passwordResetSendBody,
+  passwordResetVerifyBody,
   emailLoginSendBody,
   emailLoginVerifyBody,
   phoneLoginSendBody,

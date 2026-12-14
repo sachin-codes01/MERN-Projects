@@ -16,8 +16,8 @@ const FIELDS = [
     placeholder: "10-digit mobile",
     span: "half",
   },
-  { name: "line1", label: "Address", autoComplete: "address-line1", maxLength: LIMITS.addressMax, placeholder: "House no., street, area", span: "full" },
-  { name: "line2", label: "Address line 2", optional: true, autoComplete: "address-line2", maxLength: LIMITS.addressMax, placeholder: "Landmark, apartment (optional)", span: "full" },
+  { name: "line1", label: "Address", autoComplete: "address-line1", maxLength: LIMITS.addressMax, placeholder: "House no., street, area", span: "full", compactSpan: "half" },
+  { name: "line2", label: "Address line 2", optional: true, autoComplete: "address-line2", maxLength: LIMITS.addressMax, placeholder: "Landmark, apartment (optional)", span: "full", compactSpan: "half" },
   // Pincode pehle — daalte hi city/district/state apne aap bhar jaate hain
   { name: "pincode", label: "Pincode", autoComplete: "postal-code", inputMode: "numeric", maxLength: 6, span: "place" },
   { name: "city", label: "City", autoComplete: "address-level2", maxLength: LIMITS.placeMax, span: "place" },
@@ -50,7 +50,7 @@ export const inputClass = (error) =>
 
 // `addons` (optional): kisi field ke neeche extra cheez — Checkout isse
 // pincode ke neeche delivery message aur phone ke neeche OTP box dikhata hai.
-const AddressFields = ({ idPrefix, values, errors, onChange, onBlur, addons = {} }) => {
+const AddressFields = ({ idPrefix, values, errors, onChange, onBlur, addons = {}, exclude = [], compact = false }) => {
   const render = (f) => {
     const id = `${idPrefix}-${f.name}`;
     const error = errors[f.name];
@@ -83,13 +83,13 @@ const AddressFields = ({ idPrefix, values, errors, onChange, onBlur, addons = {}
     );
   };
 
-  const by = (span) => FIELDS.filter((f) => f.span === span).map(render);
+  const by = (span) => FIELDS.filter((f) => (compact ? f.compactSpan || f.span : f.span) === span && !exclude.includes(f.name)).map(render);
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">{by("half")}</div>
+      <div className="grid gap-3 sm:grid-cols-2">{by("half")}</div>
       {by("full")}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{by("place")}</div>
+      <div className={`grid gap-3 ${compact ? "grid-cols-2 md:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-4"}`}>{by("place")}</div>
     </>
   );
 };

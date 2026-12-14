@@ -83,6 +83,7 @@ const MIN = 60 * 1000;
 const limits = {
   // Google sign-in — 15 min me 20 koshish
   auth: limiter(15 * MIN, 20, "Too many sign-in attempts. Please wait a few minutes and try again."),
+  passwordLogin: limiter(15 * MIN, 10, "Too many sign-in attempts. Please wait a few minutes and try again."),
   // Har 15 min me access token refresh hota hai, kai tabs ho sakte hain
   refresh: limiter(15 * MIN, 60, "Too many session refreshes. Please wait a few minutes."),
   contact: limiter(60 * MIN, 5, "You've sent several messages already. Please wait an hour or reach us on WhatsApp."),
@@ -99,6 +100,10 @@ const limits = {
   emailLoginVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
   phoneLoginSend: limiter(60 * MIN, 10, "Too many codes requested. Please try again in an hour."),
   phoneLoginVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
+  signupSend: limiter(60 * MIN, 5, "Too many signup code requests. Please try again in an hour."),
+  signupVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please request a new code."),
+  passwordResetSend: limiter(60 * MIN, 5, "Too many reset code requests. Please try again in an hour."),
+  passwordResetVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please request a new code."),
   profileContactSend: limiter(60 * MIN, 10, "Too many verification codes requested. Please try again later."),
   profileContactVerify: limiter(15 * MIN, 20, "Too many verification attempts. Please wait a few minutes."),
 };

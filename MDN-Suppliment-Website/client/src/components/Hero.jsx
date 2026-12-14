@@ -101,7 +101,7 @@ const Hero = () => {
                 muted
                 loop
                 playsInline
-                preload="auto"
+                preload="metadata"
                 aria-label="MDN promotional banner"
                 className={fitWindow ? "block h-full w-full object-fill" : "block aspect-video w-full object-cover"}
               />
@@ -192,7 +192,7 @@ const MobileBannerSlider = ({ fit }) => {
               muted
               playsInline
               autoPlay={i === 0}
-              preload={i === 0 ? "auto" : "metadata"}
+              preload={i === active ? "auto" : "none"}
               onEnded={() => goTo(i + 1)}
               aria-hidden={isCopy || undefined}
               aria-label={isCopy ? undefined : `MDN promotional video ${i + 1}`}

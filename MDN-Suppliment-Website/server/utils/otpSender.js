@@ -88,7 +88,9 @@ const sendOtp = async (channel, target, code, purpose = "checkout") => {
       ? "Use this code to sign in to your MDN account:"
       : purpose === "profile"
         ? "Use this code to verify your new sign-in email:"
-        : "Use this code to verify your email address at checkout:";
+        : purpose === "password reset"
+          ? "Use this code to reset your MDN account password:"
+          : "Use this code to verify your email address at checkout:";
     const html = `<div style="max-width:560px;margin:24px auto;padding:28px;font-family:Arial,Helvetica,sans-serif;color:${C.ink};border:1px solid #e6e1d6;border-radius:8px">
       <h1 style="margin:0 0 20px;font-size:22px">Your MDN verification code</h1>
       ${paragraph("Hi,")}${paragraph(intro)}${codeLine(code)}
@@ -120,7 +122,7 @@ const sendOtp = async (channel, target, code, purpose = "checkout") => {
         text,
         preheader: "Your MDN verification code expires in 10 minutes.",
         title: "Your verification code",
-        footerNote: purpose === "login"
+        footerNote: purpose === "login" || purpose === "password reset"
           ? "You're receiving this email because someone requested a sign-in code for an MDN account."
           : "You're receiving this email because this address was entered at checkout on the MDN website.",
         body: `${paragraph("Hi,")}${paragraph(intro)}${codeLine(code)}

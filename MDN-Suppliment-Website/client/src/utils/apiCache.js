@@ -98,6 +98,26 @@ export const readCache = (key) => {
   }
 };
 
+// Keep expired public data briefly as a display fallback. It is returned
+// immediately while api.js refreshes it in the background; checkout totals
+// and authenticated account data are never served from this cache.
+export const readStaleCache = (key) => {
+  if (!storage) return null;
+  const raw = storage.getItem(PREFIX + key);
+  if (!raw) return null;
+  try {
+    const entry = JSON.parse(raw);
+    if (!entry || typeof entry !== "object" || !Number.isFinite(entry.expiresAt) || !entry.data || Date.now() - entry.expiresAt > 24 * 60 * 60 * 1000) {
+      storage.removeItem(PREFIX + key);
+      return null;
+    }
+    return entry.data;
+  } catch {
+    storage.removeItem(PREFIX + key);
+    return null;
+  }
+};
+
 export const writeCache = (key, data, ttlMs) => {
   if (!storage) return;
 

@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 100 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     googleId: { type: String, required: true, unique: true },
+    passwordHash: { type: String, select: false },
+    dateOfBirth: { type: Date },
     avatar: { type: String },
     phone: { type: String, unique: true, sparse: true },
     // Existing accounts are considered complete; OTP-created accounts opt in to one-time setup.

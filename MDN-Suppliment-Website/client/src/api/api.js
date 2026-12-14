@@ -1,4 +1,4 @@
-import { readCache, writeCache, clearApiCache } from "../utils/apiCache";
+import { readCache, readStaleCache, writeCache, clearApiCache } from "../utils/apiCache";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
 
@@ -96,6 +96,22 @@ async function refreshAccessToken() {
 // koi bhi duplicate request server tak jaati hi nahi. Response aate hi entry
 // hat jaati hai, to baad me jaan-boojh ke dobara click normal kaam karta hai.
 const inFlightWrites = new Map();
+const cacheRefreshes = new Map();
+let cacheRevision = 0;
+
+const refreshStalePublicCache = (path) => {
+  if (cacheRefreshes.has(path)) return;
+  const revision = cacheRevision;
+  const refresh = fetch(`${BASE_URL}${path}`, { headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15_000) })
+    .then(async (res) => {
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success !== false && revision === cacheRevision) writeCache(path, data, ttlFor(path));
+    })
+    .catch(() => {})
+    .finally(() => cacheRefreshes.delete(path));
+  cacheRefreshes.set(path, refresh);
+};
 
 async function request(path, options = {}) {
   const { method = "GET", body, _retried = false } = options;
@@ -111,24 +127,34 @@ async function request(path, options = {}) {
 async function sendRequest(path, { method = "GET", body, token, _retried = false } = {}) {
   const cacheable = isCacheable(path, method, token);
 
-  // Cache-first, not stale-while-revalidate: `request` hands back a single
-  // promise and every call site does one `setState` with it, so there is
-  // no channel to push a late revalidation through without reworking all
-  // of them. Within the TTL this returns without touching the network at
-  // all — which is the entire point on a cold Render instance.
+  // Fresh public data returns immediately. If the cache has expired, serve
+  // the last public snapshot while refreshing it in the background. This
+  // avoids putting a returning visitor behind a sleeping Render instance.
   if (cacheable) {
     const hit = readCache(path);
     if (hit) return hit;
+    const stale = readStaleCache(path);
+    if (stale) {
+      refreshStalePublicCache(path);
+      return stale;
+    }
   }
 
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError") throw new Error("The server is taking too long to respond. Please try again.");
+    throw err;
+  }
 
   if (res.status === 401 && token && !_retried) {
     const newToken = await refreshAccessToken();
@@ -160,7 +186,10 @@ async function sendRequest(path, { method = "GET", body, token, _retried = false
   // Blowing away all public entries is coarse, but the alternative is a
   // route-to-route dependency map, and the cost of being wrong here is a
   // visitor staring at a change they just made and not seeing it.
-  if (method !== "GET") clearApiCache();
+  if (method !== "GET") {
+    cacheRevision += 1;
+    clearApiCache();
+  }
 
   return data;
 }
@@ -199,10 +228,11 @@ async function uploadFile(path, file, token, _retried = false) {
 export const api = {
   // ---------- AUTH ----------
   googleLogin: (credential) => request("/auth/google", { method: "POST", body: { credential } }),
-  sendEmailLoginCode: (email) => request("/auth/email/send", { method: "POST", body: { email } }),
-  verifyEmailLoginCode: (email, code) => request("/auth/email/verify", { method: "POST", body: { email, code } }),
-  sendPhoneLoginCode: (phone) => request("/auth/phone/send", { method: "POST", body: { phone } }),
-  verifyPhoneLoginCode: (phone, code) => request("/auth/phone/verify", { method: "POST", body: { phone, code } }),
+  signupSendCode: (payload) => request("/auth/signup/send", { method: "POST", body: payload }),
+  signupVerifyCode: (phone, code) => request("/auth/signup/verify", { method: "POST", body: { phone, code } }),
+  passwordLogin: (phone, password) => request("/auth/password/login", { method: "POST", body: { phone, password } }),
+  sendPasswordResetCode: (channel, target) => request("/auth/password/reset/send", { method: "POST", body: { channel, target } }),
+  resetPassword: (channel, target, code, password) => request("/auth/password/reset/verify", { method: "POST", body: { channel, target, code, password } }),
   getMe: (token) => request("/auth/me", { token }),
   logout: (token) => request("/auth/logout", { method: "POST", token }),
 

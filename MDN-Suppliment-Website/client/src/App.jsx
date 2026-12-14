@@ -14,6 +14,8 @@ import Home from "./pages/Home"; // kept eager — it's the landing page, no poi
 // Everything else loads on demand, so the first paint only ships the code
 // the home page actually needs.
 const Login = lazy(() => import("./pages/Login"));
+const Signup = lazy(() => import("./pages/Signup"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const Products = lazy(() => import("./pages/Products"));
 const SectionProducts = lazy(() => import("./pages/SectionProducts"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
@@ -77,6 +79,8 @@ export default function App() {
                 {/* Public — browsable without login */}
                 <Route path="/" element={<Home />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/products" element={<Products />} />
                 <Route path="/products/section/:section" element={<SectionProducts />} />
                 <Route path="/products/:slug" element={<ProductDetail />} />

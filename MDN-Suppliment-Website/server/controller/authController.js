@@ -4,8 +4,10 @@ const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
 const LoginOtp = require("../models/LoginOtp");
 const PhoneLoginOtp = require("../models/PhoneLoginOtp");
+const SignupOtp = require("../models/SignupOtp");
 const { sendWelcomeEmail, sendLoginAlertEmail } = require("../utils/emails");
 const { sendOtp } = require("../utils/otpSender");
+const { hashPassword, verifyPassword } = require("../utils/passwords");
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -16,6 +18,149 @@ const LOGIN_OTP_RESEND_MS = 30 * 1000;
 const LOGIN_OTP_MAX_ATTEMPTS = 5;
 const hashLoginCode = (email, code) => crypto.createHmac("sha256", process.env.JWT_SECRET).update(`${email}:${code}`).digest("hex");
 const matchingHash = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+exports.passwordLogin = async (req, res) => {
+  try {
+    const user = await User.findOne({ phone: req.body.phone }).select("+passwordHash");
+    if (!user || !user.passwordHash || !(await verifyPassword(req.body.password, user.passwordHash))) {
+      return res.status(401).json({ success: false, message: "Phone number or password is incorrect. If this is an older account, use Forgot password to set a password." });
+    }
+    return await issueSession(user, req, res);
+  } catch (err) {
+    console.error("Password login failed:", err.message);
+    return res.status(500).json({ success: false, message: "Sign-in failed. Please try again." });
+  }
+};
+
+exports.sendSignupCode = async (req, res) => {
+  const { name, dateOfBirth, phone, email, address, password } = req.body;
+  try {
+    if (await User.exists({ $or: [{ phone }, { email }] })) {
+      return res.status(409).json({ success: false, message: "An account already uses this phone or email. Log in or use Forgot password." });
+    }
+    const previous = await SignupOtp.findOne({ phone });
+    if (previous && Date.now() - previous.lastSentAt.getTime() < LOGIN_OTP_RESEND_MS) {
+      const wait = Math.ceil((LOGIN_OTP_RESEND_MS - (Date.now() - previous.lastSentAt.getTime())) / 1000);
+      return res.status(429).json({ success: false, message: `Please wait ${wait}s before requesting another code` });
+    }
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    const now = new Date();
+    const signupData = {
+      name,
+      dateOfBirth: new Date(`${dateOfBirth}T00:00:00.000Z`),
+      phone,
+      email,
+      passwordHash: await hashPassword(password),
+      address: { ...address, fullName: name, phone, country: "India", isDefault: true },
+    };
+    await SignupOtp.findOneAndUpdate({ phone }, {
+      codeHash: hashLoginCode(`signup:${phone}`, code),
+      signupData,
+      expiresAt: new Date(now.getTime() + LOGIN_OTP_TTL_MS),
+      attempts: 0,
+      lastSentAt: now,
+    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    await sendOtp("phone", phone, code, "signup");
+    return res.json({ success: true, message: "A verification code has been sent to your phone.", data: { expiresIn: LOGIN_OTP_TTL_MS / 1000, resendIn: LOGIN_OTP_RESEND_MS / 1000 } });
+  } catch (err) {
+    await SignupOtp.deleteOne({ phone }).catch(() => {});
+    console.error("Signup OTP send failed:", err.message);
+    return res.status(err.status || 502).json({ success: false, message: err.status ? err.message : "We couldn't send a code. Please try again." });
+  }
+};
+
+exports.verifySignupCode = async (req, res) => {
+  const { phone, code } = req.body;
+  try {
+    const otp = await SignupOtp.findOne({ phone }).select("+signupData");
+    if (!otp || otp.expiresAt < new Date()) return res.status(400).json({ success: false, message: "That code is invalid or expired. Request a new one." });
+    if (otp.attempts >= LOGIN_OTP_MAX_ATTEMPTS) return res.status(429).json({ success: false, message: "Too many incorrect codes. Request a new one." });
+    if (!matchingHash(otp.codeHash, hashLoginCode(`signup:${phone}`, code))) {
+      const updated = await SignupOtp.findOneAndUpdate({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } }, { $inc: { attempts: 1 } }, { new: true });
+      const left = updated ? LOGIN_OTP_MAX_ATTEMPTS - updated.attempts : 0;
+      return res.status(left ? 400 : 429).json({ success: false, message: left ? `Incorrect code. ${left} attempts left.` : "Too many incorrect codes. Request a new one." });
+    }
+    const consumed = await SignupOtp.findOneAndDelete({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } }).select("+signupData");
+    if (!consumed) return res.status(400).json({ success: false, message: "That code has expired. Request a new one." });
+    await User.create({
+      name: consumed.signupData.name,
+      email: consumed.signupData.email,
+      phone,
+      googleId: `phone_password:${phone}`,
+      passwordHash: consumed.signupData.passwordHash,
+      dateOfBirth: consumed.signupData.dateOfBirth,
+      addresses: [consumed.signupData.address],
+      verifiedPhones: [phone],
+    });
+    return res.json({ success: true, message: "Your phone is verified and your account is ready. Please log in with your phone number and password." });
+  } catch (err) {
+    console.error("Signup verification failed:", err.message);
+    if (err.code === 11000) return res.status(409).json({ success: false, message: "An account already uses this phone or email. Log in or use Forgot password." });
+    return res.status(500).json({ success: false, message: "We couldn't finish creating your account. Please request a new code." });
+  }
+};
+
+const resetOtpModel = (channel) => channel === "phone" ? PhoneLoginOtp : LoginOtp;
+const resetHash = (channel, target, code) => hashLoginCode(`${channel}:${target}`, code);
+
+exports.sendPasswordResetCode = async (req, res) => {
+  const { channel, target } = req.body;
+  const Otp = resetOtpModel(channel);
+  try {
+    const user = await User.findOne(channel === "phone" ? { phone: target } : { email: target });
+    if (user) {
+      const previous = await Otp.findOne(channel === "phone" ? { phone: target } : { email: target });
+      if (previous && Date.now() - previous.lastSentAt.getTime() < LOGIN_OTP_RESEND_MS) {
+        const wait = Math.ceil((LOGIN_OTP_RESEND_MS - (Date.now() - previous.lastSentAt.getTime())) / 1000);
+        return res.status(429).json({ success: false, message: `Please wait ${wait}s before requesting another code` });
+      }
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      const now = new Date();
+      await Otp.findOneAndUpdate(channel === "phone" ? { phone: target } : { email: target }, {
+        codeHash: resetHash(channel, target, code), expiresAt: new Date(now.getTime() + LOGIN_OTP_TTL_MS), attempts: 0, lastSentAt: now,
+      }, { upsert: true, new: true, setDefaultsOnInsert: true });
+      try {
+        await sendOtp(channel, target, code, "password reset");
+      } catch (err) {
+        await Otp.deleteOne(channel === "phone" ? { phone: target } : { email: target }).catch(() => {});
+        throw err;
+      }
+    }
+    return res.json({ success: true, message: `If an account uses that ${channel}, a reset code has been sent.`, data: { expiresIn: LOGIN_OTP_TTL_MS / 1000, resendIn: LOGIN_OTP_RESEND_MS / 1000 } });
+  } catch (err) {
+    console.error("Password reset OTP send failed:", err.message);
+    return res.status(err.status || 502).json({ success: false, message: err.status ? err.message : "We couldn't send a code. Please try again." });
+  }
+};
+
+exports.resetPassword = async (req, res) => {
+  const { channel, target, code, password } = req.body;
+  const Otp = resetOtpModel(channel);
+  const filter = channel === "phone" ? { phone: target } : { email: target };
+  try {
+    const otp = await Otp.findOne(filter);
+    if (!otp || otp.expiresAt < new Date()) return res.status(400).json({ success: false, message: "That code is invalid or expired. Request a new one." });
+    if (otp.attempts >= LOGIN_OTP_MAX_ATTEMPTS) return res.status(429).json({ success: false, message: "Too many incorrect codes. Request a new one." });
+    if (!matchingHash(otp.codeHash, resetHash(channel, target, code))) {
+      const updated = await Otp.findOneAndUpdate({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } }, { $inc: { attempts: 1 } }, { new: true });
+      const left = updated ? LOGIN_OTP_MAX_ATTEMPTS - updated.attempts : 0;
+      return res.status(left ? 400 : 429).json({ success: false, message: left ? `Incorrect code. ${left} attempts left.` : "Too many incorrect codes. Request a new one." });
+    }
+    const consumed = await Otp.deleteOne({ _id: otp._id, codeHash: otp.codeHash, attempts: { $lt: LOGIN_OTP_MAX_ATTEMPTS }, expiresAt: { $gt: new Date() } });
+    if (!consumed.deletedCount) return res.status(400).json({ success: false, message: "That code has expired. Request a new one." });
+    const user = await User.findOne(filter);
+    if (!user) return res.status(400).json({ success: false, message: "That code is invalid or expired. Request a new one." });
+    user.passwordHash = await hashPassword(password);
+    user.refreshToken = null;
+    if (channel === "phone" && !(user.verifiedPhones || []).includes(target)) user.verifiedPhones = [...(user.verifiedPhones || []), target];
+    if (channel === "email" && !(user.verifiedEmails || []).includes(target)) user.verifiedEmails = [...(user.verifiedEmails || []), target];
+    await user.save();
+    return res.json({ success: true, message: "Password updated. You can now log in." });
+  } catch (err) {
+    console.error("Password reset failed:", err.message);
+    return res.status(500).json({ success: false, message: "We couldn't update your password. Please try again." });
+  }
+};
 
 const issueSession = async (user, req, res) => {
   if (user.isBlocked) return res.status(403).json({ success: false, message: "Account is blocked" });
