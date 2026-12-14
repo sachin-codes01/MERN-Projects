@@ -9,16 +9,23 @@ export const AuthProvider = ({ children }) => {
   const [customer, setCustomer] = useState(null)
   const [staff, setStaff] = useState(null)
   // ready = token check ho gaya ya nahi (tab tak protected page loader dikhata hai)
-  const [ready, setReady] = useState(() => ({ customer: !getToken('customer'), staff: !getToken('staff') }))
+  const [ready, setReady] = useState(() => ({ customer: !getToken('customer'), staff: !getToken('staff') && !getToken('customer') }))
 
   // Page refresh pe saved token se user wapas laao
   useEffect(() => {
+    const hadStaffToken = Boolean(getToken('staff'))
     if (getToken('customer')) {
       customerApi
         .me()
-        .then((res) => setCustomer(res.data))
+        .then((res) => {
+          setCustomer(res.data)
+          if (res.data.customerType === 'admin') {
+            setToken('staff', getToken('customer'))
+            setStaff({ ...res.data, role: 'admin', customerAdmin: true })
+          }
+        })
         .catch(() => setToken('customer', null))
-        .finally(() => setReady((r) => ({ ...r, customer: true })))
+        .finally(() => setReady((r) => ({ ...r, customer: true, ...(!hadStaffToken ? { staff: true } : {}) })))
     }
     if (getToken('staff')) {
       staffApi
@@ -39,7 +46,14 @@ export const AuthProvider = ({ children }) => {
   const loginCustomer = useCallback((token, data) => {
     setToken('customer', token)
     setCustomer(data)
-  }, [])
+    if (data.customerType === 'admin') {
+      setToken('staff', token)
+      setStaff({ ...data, role: 'admin', customerAdmin: true })
+    } else if (staff?.customerAdmin) {
+      setToken('staff', null)
+      setStaff(null)
+    }
+  }, [staff])
 
   const logoutCustomer = useCallback(() => {
     setToken('customer', null)
@@ -58,9 +72,13 @@ export const AuthProvider = ({ children }) => {
   }, [])
 
   const logoutStaff = useCallback(() => {
+    if (staff?.customerAdmin) {
+      setToken('customer', null)
+      setCustomer(null)
+    }
     setToken('staff', null)
     setStaff(null)
-  }, [])
+  }, [staff])
 
   const value = useMemo(
     () => ({ customer, setCustomer, staff, ready, loginCustomer, logoutCustomer, refreshCustomer, loginStaff, logoutStaff }),

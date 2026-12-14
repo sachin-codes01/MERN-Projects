@@ -2,6 +2,8 @@
    Isse MUI components sahi dikhte hain aur Tailwind classes (p-4, grid...) unhe override kar sakti hain */
 @layer theme, base, mui, components, utilities;
 @import 'tailwindcss';
+@import './felicity.css';
+@import './felicity-theme.css';
 
 @font-face {
   font-family: 'Scaver';
@@ -102,6 +104,9 @@
     -webkit-font-smoothing: antialiased;
     line-height: 1.65;
   }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-sans);
+  }
   button, a, input, select, textarea { touch-action: manipulation; }
   a:focus-visible, button:focus-visible {
     outline: 2px solid var(--color-brand-700);
@@ -113,12 +118,12 @@
 @layer components {
   /* Card ka common look — white, halka border, soft shadow */
   .surface {
-    @apply rounded-md border border-brand-100 bg-white;
+    @apply rounded-2xl border border-slate-100 bg-white shadow-sm;
   }
 
-  /* Bade headings serif font me (logo jaisa feel) */
+  /* Reuse the site's original clean sans type for page headings. */
   .heading {
-    @apply font-serif font-medium text-brand-700;
+    @apply font-sans font-semibold text-brand-900;
     letter-spacing: -0.025em;
   }
 
@@ -217,6 +222,7 @@
     display: none;
   }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

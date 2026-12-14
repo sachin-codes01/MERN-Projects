@@ -2,107 +2,92 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
+import Visibility from '@mui/icons-material/Visibility'
+import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import AuthShell from '../components/layout/AuthShell.jsx'
-import OtpStep from '../components/common/OtpStep.jsx'
-import GoogleSignInButton from '../components/common/GoogleSignInButton.jsx'
 import { authApi } from '../api/index.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/FeedbackContext.jsx'
-import { emailError } from '../utils/validators.js'
+import { mobileError } from '../utils/validators.js'
 
-// Purana customer: email number → OTP → dashboard
 const Login = () => {
   const { customer, loginCustomer } = useAuth()
-  const [email, setEmail] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [sending, setSending] = useState(false)
-  const [otpInfo, setOtpInfo] = useState(null) // OTP bhejne ke baad { devOtp, resendIn }
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
-  const redirectTo = location.state?.from?.pathname ? `${location.state.from.pathname}${location.state.from.search || ''}` : '/home'
+  const requestedRedirect = location.state?.from?.pathname ? `${location.state.from.pathname}${location.state.from.search || ''}` : null
+  const redirectTo = customer?.customerType === 'admin' ? '/admin' : requestedRedirect || '/home'
+  const phoneValidation = mobileError(mobile)
 
-  if (customer && !otpInfo) return <Navigate to={redirectTo} replace />
+  if (customer) return <Navigate to={redirectTo} replace />
 
-  const sendOtp = async (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     if (sending) return
-    const normalizedEmail = email.trim().toLowerCase()
-    const err = emailError(normalizedEmail, true)
-    if (err) return setError(err)
-    setSending(true)
+    const mobileValidation = mobileError(mobile)
+    if (mobileValidation) return setError(mobileValidation)
+    if (!password) return setError('Enter your password')
+    setSending(true); setError('')
     try {
-      const res = await authApi.sendOtp(normalizedEmail, 'login')
-      setEmail(normalizedEmail)
-      setOtpInfo(res)
+      const res = await authApi.login(mobile, password)
+      loginCustomer(res.token, res.customer)
       toast.success(res.message)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSending(false)
-    }
-  }
-
-  const onVerified = (res) => {
-    loginCustomer(res.token, res.customer)
-    toast.success(res.message)
-    navigate(redirectTo, { replace: true })
-  }
-
-  const onGoogleCredential = async (credential) => {
-    const res = await authApi.google(credential)
-    if (res.isNew) {
-      navigate('/register', { state: { googleRegistration: res } })
-      return
-    }
-    loginCustomer(res.token, res.customer)
-    toast.success(res.message)
-    navigate(redirectTo, { replace: true })
+      navigate(res.customer.customerType === 'admin' ? '/admin' : redirectTo, { replace: true })
+    } catch (err) { setError(err.message) }
+    finally { setSending(false) }
   }
 
   return (
-    <AuthShell>
-      <div className="surface px-6 py-8 sm:px-10">
-        {otpInfo ? (
-          <OtpStep email={email} purpose="login" devOtp={otpInfo.devOtp} resendIn={otpInfo.resendIn} onVerified={onVerified} onChangeEmail={() => setOtpInfo(null)} />
-        ) : (
-          <form onSubmit={sendOtp} noValidate>
-            <div className="text-center">
-              <h1 className="heading text-3xl">Welcome Back</h1>
-              <p className="mt-2 text-sm text-muted">Please enter your registered email address to access your profile.</p>
-            </div>
+    <AuthShell maxWidth="max-w-full">
+      <section className="auth-account-layout auth-account-layout--login">
+        <aside className="auth-visual-panel">
+          <img src="/images/wellness-support-portrait.png" alt="A welcoming portrait for your wellness journey" fetchPriority="high" />
+          <div className="auth-visual-shade" />
+          <div className="auth-visual-copy"><span>Your wellbeing matters</span><h2>A calmer moment can be a lovely place to begin.</h2><p>Thoughtful care, at your pace.</p></div>
+        </aside>
+        <div className="auth-form-panel">
+          <header className="auth-account-heading">
+            <p className="auth-eyebrow">Welcome back</p>
+            <h1>Log In</h1>
+            <p>New to our centre? <Link to="/register">Create an account</Link></p>
+          </header>
+          <form className="auth-account-form auth-login-form" onSubmit={submit} noValidate>
             <TextField
-              label="Email Address"
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value)
-                setError('')
-              }}
-              error={Boolean(error)}
-              helperText={error || ' '}
+              label="Phone number"
+              value={mobile}
+              onChange={(e) => { setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)); setError('') }}
+              error={Boolean(error && error === phoneValidation)}
+              helperText={error === phoneValidation ? error : ' '}
               autoFocus
-              sx={{ mt: 4 }}
-              slotProps={{
-
-                htmlInput: { inputMode: 'email', autoComplete: 'email' },
-              }}
+              autoComplete="tel-national"
+              slotProps={{ input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> }, htmlInput: { inputMode: 'numeric', maxLength: 10 } }}
             />
-            <Button type="submit" variant="contained" size="large" fullWidth sx={{ mt: 1 }} disabled={sending}>
-              {sending ? <CircularProgress size={24} color="inherit" /> : 'Get OTP'}
+            <TextField
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setError('') }}
+              error={error === 'Enter your password'}
+              helperText={error === 'Enter your password' ? error : ' '}
+              autoComplete="current-password"
+              slotProps={{ input: { endAdornment: <InputAdornment position="end"><IconButton aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)} edge="end" size="small">{showPassword ? <VisibilityOff /> : <Visibility />}</IconButton></InputAdornment> } }}
+            />
+            <div className="auth-forgot-row"><Link to="/forgot-password">Forgot password?</Link></div>
+            <Button type="submit" variant="contained" size="large" disabled={sending}>
+              {sending ? <CircularProgress size={22} color="inherit" /> : 'Submit'}
             </Button>
-            <p className="mt-4 text-center text-xs uppercase tracking-wider text-muted">or</p>
-            <GoogleSignInButton mode="signin" onCredential={onGoogleCredential} />
-            <p className="mt-6 text-center text-sm text-muted">
-              New to our centre?{' '}
-              <Link to="/register" className="font-medium text-brand-700 hover:underline">
-                Register Now
-              </Link>
-            </p>
+            {error && error !== phoneValidation && error !== 'Enter your password' && <p className="auth-form-error" role="alert">{error}</p>}
           </form>
-        )}
-      </div>
+        </div>
+      </section>
     </AuthShell>
   )
 }

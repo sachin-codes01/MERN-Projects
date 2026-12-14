@@ -21,13 +21,13 @@ const QrCard = ({ customer, actions }) => {
       <div className="flex flex-col items-center gap-3 px-6 pb-5 pt-6 text-center">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-gold-700">Customer ID</p>
         <p className="-mt-2 text-lg font-semibold tracking-wide text-ink">{customer.customerId}</p>
-        <div className="rounded-2xl border border-gold-300 bg-white p-3">
+        <div className="rounded-2xl border border-brand-200 bg-white p-3">
           <QRCodeCanvas
             ref={canvasRef}
             value={scanUrl(customer.customerId)}
             size={176}
             level="M"
-            fgColor="#143522"
+            fgColor="#100667"
             marginSize={1}
             title={`QR code for ${customer.customerId}`}
           />

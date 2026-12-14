@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import MenuItem from '@mui/material/MenuItem'
 import Radio from '@mui/material/Radio'
@@ -19,6 +23,8 @@ import { useSettings } from '../../context/SettingsContext.jsx'
 import { useFetch } from '../../hooks/useFetch.js'
 import { durationLabel, formatCurrency, formatDate, todayStr } from '../../utils/format.js'
 
+const DEMO_PAYMENT_AVAILABLE = import.meta.env.DEV
+
 // Booking: therapy → date → time slot → (offer) → Book Now
 const BookAppointment = () => {
   const [params] = useSearchParams()
@@ -33,6 +39,8 @@ const BookAppointment = () => {
   const [slot, setSlot] = useState('')
   const [offerId, setOfferId] = useState(params.get('offer') || '')
   const [notes, setNotes] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('pay-at-centre')
+  const [demoCheckoutOpen, setDemoCheckoutOpen] = useState(false)
   const [booking, setBooking] = useState(false)
   const [error, setError] = useState('')
   const slots = useFetch(() => publicApi.slots(date), [date])
@@ -61,8 +69,8 @@ const BookAppointment = () => {
     setBooking(true)
     setError('')
     try {
-      const res = await customerApi.book({ therapyId: therapy._id, date, slot, offerId: offer?._id, notes: notes.trim() })
-      toast.success('Appointment booked successfully!')
+      const res = await customerApi.book({ therapyId: therapy._id, date, slot, offerId: offer?._id, notes: notes.trim(), paymentMethod })
+      toast.success(paymentMethod === 'demo' ? 'Demo payment recorded. No money was charged.' : 'Appointment booked successfully!')
       navigate(`/appointments/${res.data._id}/confirmed`, { replace: true })
     } catch (err) {
       setError(err.message)
@@ -73,6 +81,11 @@ const BookAppointment = () => {
       }
       setBooking(false)
     }
+  }
+
+  const continueBooking = () => {
+    if (paymentMethod === 'demo') setDemoCheckoutOpen(true)
+    else book()
   }
 
   return (
@@ -151,8 +164,21 @@ const BookAppointment = () => {
               {discount > 0 && (
                 <div className="flex justify-between gap-4 text-brand-500"><dt>Offer discount</dt><dd>− {formatCurrency(discount)}</dd></div>
               )}
-              <div className="flex justify-between gap-4 border-t border-brand-100 pt-2 text-base"><dt className="font-medium">Total (pay at centre)</dt><dd className="font-semibold text-brand-700">{formatCurrency((therapy?.price || 0) - discount)}</dd></div>
+              <div className="flex justify-between gap-4 border-t border-brand-100 pt-2 text-base"><dt className="font-medium">Total</dt><dd className="font-semibold text-brand-700">{formatCurrency((therapy?.price || 0) - discount)}</dd></div>
             </dl>
+
+            <div className="mt-4 rounded-xl border border-brand-100 p-3">
+              <p className="mb-1 text-sm font-medium">Payment option</p>
+              <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                <FormControlLabel value="pay-at-centre" control={<Radio />} label="Pay at the centre" />
+                {DEMO_PAYMENT_AVAILABLE && <FormControlLabel value="demo" control={<Radio />} label="Demo payment (test only)" />}
+              </RadioGroup>
+              {paymentMethod === 'demo' && DEMO_PAYMENT_AVAILABLE && (
+                <Alert severity="info" sx={{ mt: 1 }}>
+                  Demo mode only. This records a simulated payment for booking tests; no money is charged.
+                </Alert>
+              )}
+            </div>
 
             <TextField
               label="Note for therapist (Optional)"
@@ -166,13 +192,28 @@ const BookAppointment = () => {
 
             {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
-            <Button variant="contained" size="large" fullWidth sx={{ mt: 3 }} disabled={!canBook} onClick={book}>
-              {booking ? <CircularProgress size={24} color="inherit" /> : 'Book Now'}
+            <Button variant="contained" size="large" fullWidth sx={{ mt: 3 }} disabled={!canBook} onClick={continueBooking}>
+              {booking ? <CircularProgress size={24} color="inherit" /> : paymentMethod === 'demo' ? 'Continue to Demo Checkout' : 'Book Now'}
             </Button>
             {!slot && <p className="mt-2 text-center text-xs text-muted">Please select a time slot to continue</p>}
           </section>
         </aside>
       </div>
+
+      <Dialog open={demoCheckoutOpen} onClose={() => !booking && setDemoCheckoutOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontFamily: 'var(--font-serif)', color: 'primary.main' }}>Felicity Demo Checkout</DialogTitle>
+        <DialogContent>
+          <p className="text-sm text-muted">{therapy?.name} · {formatDate(date)} · {slot}</p>
+          <p className="my-4 text-3xl font-semibold text-brand-700">{formatCurrency((therapy?.price || 0) - discount)}</p>
+          <Alert severity="warning">Test payment only. No money will be charged or transferred.</Alert>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={() => setDemoCheckoutOpen(false)} color="inherit" disabled={booking}>Cancel</Button>
+          <Button variant="contained" onClick={book} disabled={booking}>
+            {booking ? <CircularProgress size={22} color="inherit" /> : 'Simulate successful payment'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   )
 }

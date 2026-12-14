@@ -76,7 +76,7 @@ const CustomerDetail = () => {
     }
   }
 
-  const spent = c.appointments.filter((a) => a.status === 'completed').reduce((s, a) => s + a.finalPrice, 0)
+  const spent = c.appointments.filter((a) => a.status === 'completed' && a.paymentMethod !== 'demo').reduce((s, a) => s + a.finalPrice, 0)
   const avgRating = c.feedback.length ? (c.feedback.reduce((s, f) => s + f.rating, 0) / c.feedback.length).toFixed(1) : '–'
 
   return (
@@ -90,6 +90,12 @@ const CustomerDetail = () => {
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span className="font-medium tracking-wide text-ink">{c.customerId}</span>
             <span>· +91 {maskMobile(c.mobile)}</span>
+            <Chip
+              label={c.customerType === 'admin' ? 'Admin' : 'Customer'}
+              color={c.customerType === 'admin' ? 'warning' : 'default'}
+              variant={c.customerType === 'admin' ? 'filled' : 'outlined'}
+              size="small"
+            />
             <TierChip tier={c.tier} />
             {!c.isActive && <Chip label="Inactive" color="error" size="small" />}
           </div>
@@ -170,6 +176,7 @@ const CustomerDetail = () => {
                     {a.therapist && <p className="text-xs text-muted">Therapist: {a.therapist}</p>}
                   </div>
                   <span className="hidden text-sm font-medium sm:block">{formatCurrency(a.finalPrice)}</span>
+                  <Chip label={a.paymentMethod === 'demo' ? 'Demo paid · test' : 'Pay at centre'} size="small" color={a.paymentMethod === 'demo' ? 'warning' : 'default'} variant="outlined" />
                   <StatusChip status={a.status} />
                   <AppointmentActions appointment={{ ...a, customer: { _id: c._id, name: c.name } }} onUpdated={reload} showCustomerLink={false} />
                 </div>

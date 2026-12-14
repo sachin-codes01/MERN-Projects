@@ -6,7 +6,6 @@ import Drawer from '@mui/material/Drawer'
 import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
 import MenuIcon from '@mui/icons-material/Menu'
 import Search from '@mui/icons-material/Search'
 import Logout from '@mui/icons-material/Logout'
@@ -40,7 +39,7 @@ const MENU = [
   { to: '/admin/settings', label: 'Settings', icon: <SettingsOutlined /> },
 ]
 
-const Sidebar = ({ isAdmin, onNavigate }) => (
+const Sidebar = ({ isAdmin, onNavigate, onLogout }) => (
   <div className="flex h-full flex-col bg-white">
     <div className="border-b border-brand-100 px-5 py-4">
       <Logo size="sm" />
@@ -63,7 +62,17 @@ const Sidebar = ({ isAdmin, onNavigate }) => (
         </NavLink>
       ))}
     </nav>
-    <p className="px-5 pb-4 text-[11px] text-muted">Staff & Administrator Panel</p>
+    <div className="border-t border-brand-100 px-4 py-4">
+      <p className="px-1 pb-3 text-[11px] text-muted">Customer Management</p>
+      <button
+        type="button"
+        onClick={() => { onNavigate?.(); onLogout() }}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-700 transition hover:bg-red-50"
+      >
+        <Logout fontSize="small" />
+        Log out
+      </button>
+    </div>
   </div>
 )
 
@@ -88,17 +97,17 @@ const AdminLayout = () => {
   const logout = async () => {
     if (await confirm({ title: 'Log out?', confirmText: 'Log out' })) {
       logoutStaff()
-      navigate('/admin/login')
+      navigate('/login')
     }
   }
 
   return (
     <div className="min-h-screen bg-cream">
       <aside className="fixed inset-y-0 left-0 hidden border-r border-brand-100 lg:block" style={{ width: WIDTH }}>
-        <Sidebar isAdmin={isAdmin} />
+        <Sidebar isAdmin={isAdmin} onLogout={logout} />
       </aside>
       <Drawer open={open} onClose={() => setOpen(false)} sx={{ display: { lg: 'none' } }} slotProps={{ paper: { sx: { width: WIDTH } } }}>
-        <Sidebar isAdmin={isAdmin} onNavigate={() => setOpen(false)} />
+        <Sidebar isAdmin={isAdmin} onNavigate={() => setOpen(false)} onLogout={logout} />
       </Drawer>
 
       <div className="lg:pl-[252px]">
@@ -125,11 +134,6 @@ const AdminLayout = () => {
                   <Chip label={isAdmin ? 'Admin' : 'Staff'} size="small" sx={{ height: 18, fontSize: 10 }} />
                 </div>
               </div>
-              <Tooltip title="Log out">
-                <IconButton onClick={logout} aria-label="Log out">
-                  <Logout fontSize="small" />
-                </IconButton>
-              </Tooltip>
             </div>
           </div>
         </header>

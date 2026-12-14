@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Accordion from '@mui/material/Accordion'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -13,6 +13,8 @@ import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import PersonOutline from '@mui/icons-material/PersonOutlined'
+import PhotoCameraOutlined from '@mui/icons-material/PhotoCameraOutlined'
+import DeleteOutline from '@mui/icons-material/DeleteOutlined'
 import FavoriteBorder from '@mui/icons-material/FavoriteBorder'
 import TuneOutlined from '@mui/icons-material/TuneOutlined'
 import ShieldOutlined from '@mui/icons-material/ShieldOutlined'
@@ -47,10 +49,37 @@ const Profile = () => {
   const [wellness, setWellness] = useState({ ...customer.wellness })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState('')
+  const [profileImageUrl, setProfileImageUrl] = useState('')
+  const profileImageRef = useRef(null)
+  const profileImageObjectUrl = useRef('')
   const [contactOpen, setContactOpen] = useState(false)
   const navigate = useNavigate()
   const confirm = useConfirm()
   const toast = useToast()
+
+  useEffect(() => {
+    let active = true
+    if (!customer.profileImage) {
+      if (profileImageObjectUrl.current) URL.revokeObjectURL(profileImageObjectUrl.current)
+      profileImageObjectUrl.current = ''
+      setProfileImageUrl('')
+      return () => { active = false }
+    }
+    customerApi.profileImage().then((blob) => {
+      if (!active) return
+      const nextUrl = URL.createObjectURL(blob)
+      if (profileImageObjectUrl.current) URL.revokeObjectURL(profileImageObjectUrl.current)
+      profileImageObjectUrl.current = nextUrl
+      setProfileImageUrl(nextUrl)
+    }).catch(() => {
+      if (active) setProfileImageUrl('')
+    })
+    return () => {
+      active = false
+      if (profileImageObjectUrl.current) URL.revokeObjectURL(profileImageObjectUrl.current)
+      profileImageObjectUrl.current = ''
+    }
+  }, [customer.profileImage])
 
   const save = async (section, body) => {
     setSaving(section)
@@ -79,6 +108,40 @@ const Profile = () => {
     if (!Object.keys(errs).length) save('personal', { ...personal, name: personal.name.trim(), address: personal.address.trim() })
   }
 
+  const uploadProfilePhoto = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Choose an image smaller than 5 MB')
+      return
+    }
+    setSaving('profilePhoto')
+    try {
+      const res = await customerApi.uploadProfileImage(file)
+      setCustomer((current) => ({ ...current, ...res.data }))
+      toast.success('Profile photo updated')
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSaving('')
+    }
+  }
+
+  const removeProfilePhoto = async () => {
+    if (!(await confirm({ title: 'Remove profile photo?', confirmText: 'Remove', danger: true }))) return
+    setSaving('profilePhoto')
+    try {
+      const res = await customerApi.removeProfileImage()
+      setCustomer((current) => ({ ...current, ...res.data }))
+      toast.success('Profile photo removed')
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSaving('')
+    }
+  }
+
   const field = (key) => ({
     value: personal[key],
     onChange: (e) => {
@@ -101,10 +164,18 @@ const Profile = () => {
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="flex flex-col gap-4 lg:sticky lg:top-32 lg:self-start">
         <div className="flex flex-col items-center py-5 text-center">
-          <Avatar sx={{ width: 72, height: 72, bgcolor: 'primary.main', fontSize: 26 }}>{initials(customer.name)}</Avatar>
+          <Avatar src={profileImageUrl || undefined} alt={`${customer.name} profile photo`} sx={{ width: 88, height: 88, bgcolor: 'primary.main', fontSize: 30 }}>{initials(customer.name)}</Avatar>
           <h1 className="heading mt-3 text-3xl">{customer.name}</h1>
           <p className="text-sm tracking-wide text-muted">{customer.customerId}</p>
           <div className="mt-2"><TierChip tier={customer.tier} /></div>
+          <input ref={profileImageRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfilePhoto} hidden />
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <Button size="small" variant="outlined" startIcon={saving === 'profilePhoto' ? <CircularProgress size={16} /> : <PhotoCameraOutlined />} onClick={() => profileImageRef.current?.click()} disabled={Boolean(saving)}>
+              {customer.profileImage ? 'Change photo' : 'Add photo'}
+            </Button>
+            {customer.profileImage && <Button size="small" color="error" variant="text" startIcon={<DeleteOutline />} onClick={removeProfilePhoto} disabled={Boolean(saving)}>Remove</Button>}
+          </div>
+          <p className="mt-1 text-xs text-muted">JPG, PNG or WebP · up to 5 MB</p>
         </div>
         <QrCard customer={customer} />
       </aside>

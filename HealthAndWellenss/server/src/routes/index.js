@@ -1,8 +1,9 @@
-import { Router } from 'express'
+import { Router, raw } from 'express'
 import { protectCustomer } from '../middleware/auth.js'
 import { loginLimiter, otpLimiter } from '../middleware/rateLimit.js'
-import { googleAuth, sendOtp, verifyOtp } from '../controllers/authController.js'
+import { googleAuth, sendOtp, verifyOtp, sendPhoneOtp, verifyPhoneOtp, loginWithPassword, resetPassword } from '../controllers/authController.js'
 import { getMe, register, scanLookup, updateMe } from '../controllers/customerController.js'
+import { getProfileImage, removeProfileImage, uploadProfileImage } from '../controllers/profileImageController.js'
 import { getTherapy, listTherapies } from '../controllers/therapyController.js'
 import {
   cancelMyAppointment,
@@ -34,6 +35,10 @@ router.get('/customers/scan/:customerId', scanLookup)
 
 router.post('/auth/otp/send', otpLimiter, sendOtp)
 router.post('/auth/otp/verify', otpLimiter, verifyOtp)
+router.post('/auth/phone-otp/send', otpLimiter, sendPhoneOtp)
+router.post('/auth/phone-otp/verify', otpLimiter, verifyPhoneOtp)
+router.post('/auth/login', loginLimiter, loginWithPassword)
+router.post('/auth/password/reset', otpLimiter, resetPassword)
 router.post('/auth/google', loginLimiter, googleAuth)
 router.post('/customers/register', register)
 router.post('/staff/login', loginLimiter, staffLogin)
@@ -44,6 +49,9 @@ router.use('/admin', adminRoutes)
 // ===== Customer (login zaroori) =====
 router.get('/customers/me', protectCustomer, getMe)
 router.patch('/customers/me', protectCustomer, updateMe)
+router.get('/customers/me/profile-image', protectCustomer, getProfileImage)
+router.put('/customers/me/profile-image', protectCustomer, raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), uploadProfileImage)
+router.delete('/customers/me/profile-image', protectCustomer, removeProfileImage)
 
 router.post('/appointments', protectCustomer, createAppointment)
 router.get('/appointments/mine', protectCustomer, listMyAppointments)

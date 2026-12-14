@@ -1,139 +1,51 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '@mui/material/Button'
 import ArrowForward from '@mui/icons-material/ArrowForward'
+import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined'
+import EventNoteOutlined from '@mui/icons-material/EventNoteOutlined'
+import ChatOutlined from '@mui/icons-material/ChatOutlined'
+import SpaOutlined from '@mui/icons-material/SpaOutlined'
 import Logo from '../components/brand/Logo.jsx'
-import BotanicalScene from '../components/brand/BotanicalScene.jsx'
-import SectionFlowerScatter from '../components/brand/SectionFlowerScatter.jsx'
-import SideMist from '../components/brand/SideMist.jsx'
-import DecoratedHeading from '../components/brand/DecoratedHeading.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { publicApi } from '../api/index.js'
 import { durationLabel, firstName, formatCurrency } from '../utils/format.js'
+import { CONCERNS } from '../config.js'
 import './Welcome.css'
-import './WelcomeGarden.css'
-import { useScrollReveal } from '../hooks/useGentleMotion.js'
 
-const Branch = ({ name, className = '' }) => <img className={`garden-branch ${className}`} src={`/images/botanical-branches/${name}.png`} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />
-const Photo = ({ className = '', variant = 'blossom' }) => <BotanicalScene className={className} variant={variant} />
-const SectionFooter = ({ number }) => <div className="folio"><span>Shree Radhey Shyam</span><span>Health &amp; Wellness Centre</span><span>{number}</span></div>
+const DemoImage = ({ src, alt, className = '', position, desktopSrc }) => {
+  const image = <img className={`felicity-demo-image ${className}`} src={src} alt={alt} style={position ? { objectPosition: position } : undefined} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/wellness-editorial.png' }} />
+  return desktopSrc ? <picture className="felicity-demo-picture"><source media="(min-width: 1000px)" srcSet={desktopSrc}/>{image}</picture> : image
+}
 
 const Welcome = () => {
-  useEffect(() => {
-    document.documentElement.classList.add('landing-scrollbar-hidden')
-    return () => document.documentElement.classList.remove('landing-scrollbar-hidden')
-  }, [])
-  const motionRef = useScrollReveal()
   const { customer } = useAuth()
   const { settings } = useSettings()
   const therapies = useFetch(() => publicApi.therapies())
-  return <div ref={motionRef} className="studio-landing">
-    <SideMist />
-    <a className="studio-skip" href="#landing-content">Skip to content</a>
-    <header className="studio-header">
-      <Link to="/" aria-label="Shree Radhey Shyam home"><Logo size="sm" /></Link>
-      <Link to="/" className="studio-header-name"><span>Shree Radhey Shyam</span><span>Health &amp; Wellness Centre</span></Link>
-      <nav aria-label="Landing page navigation"><a href="#introduction">About</a><a href="#therapies">Therapies</a><a href="#contact">Contact</a><Link to="/login">Log in <ArrowForward fontSize="inherit" /></Link></nav>
-    </header>
-    <main id="landing-content">
-      <section className="studio-hero" aria-labelledby="hero-title">
-        <div className="hero-flower-trail" aria-hidden="true">
-          <img className="hero-marked-flower hero-marked-flower--top-gold" src="/images/botanicals/sunflower.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--top-blue" src="/images/botanicals/blue-hydrangea.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--bottom-white" src="/images/botanicals/daisy.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--bottom-purple" src="/images/botanicals/violets.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--marked-top" src="/images/botanicals/cherry-blossoms.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--marked-heading" src="/images/botanicals/blue-hydrangea.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--marked-middle-white" src="/images/botanicals/daisy.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--marked-middle-pink" src="/images/botanicals/pink-blossoms.png" alt="" decoding="async" />
-          <img className="hero-marked-flower hero-marked-flower--marked-bottom" src="/images/botanicals/cherry-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--spread-left-top" src="/images/botanicals/cherry-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--spread-left-bottom" src="/images/botanicals/sunflower.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--spread-right-top" src="/images/botanicals/blue-hydrangea.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--spread-right-bottom" src="/images/botanicals/pink-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--fill-top" src="/images/botanicals/pink-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--fill-upper" src="/images/botanicals/violets.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--fill-center" src="/images/botanicals/jasmine.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--fill-lower" src="/images/botanicals/hibiscus.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--fill-base" src="/images/botanicals/daisy.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--cluster-white" src="/images/botanicals/daisy.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--cluster-rose" src="/images/botanicals/cherry-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--cluster-gold" src="/images/botanicals/sunflower.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--cluster-blue" src="/images/botanicals/blue-hydrangea.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--middle-purple" src="/images/botanicals/violets.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--middle-pink" src="/images/botanicals/pink-blossoms.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--gold" src="/images/botanicals/sunflower.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--rose" src="/images/botanicals/hibiscus.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--blue" src="/images/botanicals/blue-hydrangea.png" alt="" decoding="async" />
-          <img className="hero-trail-flower hero-trail-flower--pink" src="/images/botanicals/cherry-blossoms.png" alt="" decoding="async" />
-        </div>
-        <div className="studio-hero-meta"><span>Natural Healing.<br />Personal wellness.</span><span>SHREE RADHEY SHYAM<br />HEALTH &amp; WELLNESS CENTRE</span></div>
-        <h1 data-butterfly-land id="hero-title"><span className="hero-first-line">NATURAL<span className="hero-heading-orbit" aria-hidden="true" /></span><br /><span className="hero-last-line">Balance<span className="hero-heading-stroke" aria-hidden="true" /></span><img className="hero-heading-flower" src="/images/botanicals/jasmine.png" alt="" aria-hidden="true" decoding="async" /><img className="hero-flower-companion hero-flower-companion--pink" src="/images/botanicals/pink-blossoms.png" alt="" aria-hidden="true" decoding="async" /><img className="hero-flower-companion hero-flower-companion--blue" src="/images/botanicals/blue-hydrangea.png" alt="" aria-hidden="true" decoding="async" /><img className="hero-heading-butterfly" src="/images/botanicals/amber-butterfly.png" alt="" aria-hidden="true" decoding="async" /></h1>
-        <figure className="studio-hero-photo"><img className="studio-hero-branch" src="/images/botanical-branches/pink-flowering-branch.png" alt="" aria-hidden="true" decoding="async" /><BotanicalScene variant="sanctuary" eager /><figcaption>Natural Healing for a Better You</figcaption></figure>
-        <div className="studio-hero-caption"><span>RELAX.<br />RESTORE.<br />REBALANCE.</span><p>Experience the perfect blend of ancient healing techniques and modern therapy to relax your body, refresh your mind and restore your inner balance.</p></div>
-        <div className="studio-hero-actions">{customer && <Button component={Link} to="/home" variant="contained" color="secondary">Continue as {firstName(customer.name)}</Button>}<Button component={Link} to="/register" variant="contained" endIcon={<ArrowForward />}>New Customer</Button><Button component={Link} to="/login" variant="outlined">Already Visited Us?</Button><Link className="studio-text-link" to="/therapies">Explore Our Therapies <ArrowForward fontSize="small" /></Link></div>
-        <SectionFooter number="00" />
-      </section>
-
-      <section className="studio-section studio-introduction" id="introduction" aria-labelledby="intro-title">
-        <SectionFlowerScatter variant="introduction" />
-        <p className="studio-kicker">The centre / Introduction</p>
-        <div className="studio-intro-layout"><div className="garden-portrait"><div className="garden-portrait-flowers" aria-hidden="true">
-<img src="/images/botanicals/cherry-blossoms.png" alt="" loading="lazy" decoding="async" />
-<img src="/images/botanicals/sunflower.png" alt="" loading="lazy" decoding="async" />
-<img src="/images/botanicals/blue-hydrangea.png" alt="" loading="lazy" decoding="async" />
-<img src="/images/botanicals/daisy.png" alt="" loading="lazy" decoding="async" />
-</div><Photo className="studio-intro-photo" variant="portrait" /></div><div className="studio-intro-copy"><div className="studio-title-row"><DecoratedHeading id="intro-title">Care that<br /><em>starts with you.</em></DecoratedHeading><span className="studio-number" aria-hidden="true">01</span></div><div className="studio-columns"><p>Welcome to Shree Radhey Shyam Health &amp; Wellness Centre. Experience natural healing therapies to relax, restore and rebalance.</p><p>Create your wellness profile once. Your details, previous visits and appointments stay together, ready whenever you return.</p></div><Link to="/check-in" className="studio-text-link">Begin your wellness journey <ArrowForward fontSize="small" /></Link></div></div>
-        <SectionFooter number="01" />
-      </section>
-
-      <section className="studio-section studio-services" id="therapies" aria-labelledby="services-title">
-        <SectionFlowerScatter variant="services" />
-        <p className="studio-kicker">Explore / Our therapies</p>
-        <div className="studio-services-layout"><div><div className="studio-service-title"><span className="studio-number" aria-hidden="true">02</span><DecoratedHeading id="services-title">Our <br /><em>Therapies</em></DecoratedHeading></div><p className="studio-section-description">Natural healing therapies to relax, restore and rebalance.</p><div className="studio-therapy-list">{therapies.loading && !therapies.data && <p role="status">Loading therapies...</p>}{therapies.error && <div><p>Therapies could not be loaded.</p><Button onClick={therapies.reload}>Try again</Button></div>}{therapies.data?.slice(0, 4).map((therapy, index) => <Link key={therapy._id} to={`/therapies/${therapy.slug}`} className="studio-therapy-row"><span className="studio-therapy-index">{String(index + 1).padStart(2, '0')}</span><div><h3>{therapy.name}</h3><p>{durationLabel(therapy)} <span> / </span> {formatCurrency(therapy.price)}</p></div><ArrowForward fontSize="small" /></Link>)}{therapies.data?.length === 0 && <p>Explore our therapies or contact the centre for details.</p>}</div><Link className="studio-text-link" to="/therapies">View all therapies <ArrowForward fontSize="small" /></Link></div><figure className="studio-service-photo"><Branch name="green-canopy" className="garden-service-canopy" /><Photo variant="lotus" /><figcaption>Relax your body.<br />Restore your inner balance.</figcaption></figure></div>
-        <SectionFooter number="02" />
-      </section>
-
-      <section className="studio-section studio-journey" aria-labelledby="journey-title">
-        <p className="studio-kicker">Your visit / A simple process</p>
-        <div className="studio-journey-layout"><div><DecoratedHeading id="journey-title">Your wellness.<br /><em>All together.</em></DecoratedHeading><span className="studio-number" aria-hidden="true">03</span><Link to="/check-in" className="studio-text-link">Check in at the centre <ArrowForward fontSize="small" /></Link><Branch name="falling-leaf-branch" className="garden-journey-leaves" /></div><div className="studio-journey-steps"><article><span>01</span><div><h3>Scan &amp; register</h3><p>Scan the reception QR and share your name, date of birth, mobile number, address and concern. Receive your unique Customer ID.</p></div></article><article><span>02</span><div><h3>Return with ease</h3><p>Log in with the same email address to see your saved profile, visit history and personal QR card.</p></div></article><article><span>03</span><div><h3>Stay connected</h3><p>View follow-ups, explore eligible loyalty offers and rate your experience after a completed session.</p></div></article></div></div>
-        <SectionFooter number="03" />
-      </section>
-
-      <section className="studio-section studio-loyalty" aria-labelledby="loyalty-title">
-        <p className="studio-kicker">Keep coming back / Loyalty &amp; offers</p>
-        <div className="studio-loyalty-layout"><div className="studio-loyalty-heading"><span className="studio-number" aria-hidden="true">04</span><DecoratedHeading id="loyalty-title">Every visit.<br /><em>A little more.</em></DecoratedHeading><p>Keep your wellness journey going with loyalty points and eligible offers.</p><Link to="/loyalty" className="studio-text-link">Explore loyalty &amp; offers <ArrowForward fontSize="small" /></Link></div><div className="studio-loyalty-details"><article><Branch name="pink-flowering-branch" className="garden-benefit-art" /><span>01 / Your visits</span><h3>A history that stays with you.</h3><p>Your completed sessions stay in your visit history, linked to your unique Customer ID.</p></article><article><Branch name="green-canopy" className="garden-benefit-art" /><span>02 / Your rewards</span><h3>Points for coming back.</h3><p>Earn loyalty points on completed visits. View your membership tier and available offers in your profile.</p></article><article><Branch name="purple-flowering-vine" className="garden-benefit-art" /><span>03 / Your next session</span><h3>Offers made easy to use.</h3><p>Choose an eligible offer while booking. Your booking summary shows the discount before you confirm.</p></article></div></div>
-        <SectionFooter number="04" />
-      </section>
-
-      <section className="studio-section studio-aftercare" aria-labelledby="aftercare-title">
-        <p className="studio-kicker">After your visit / Follow-ups &amp; feedback</p>
-        <div className="studio-aftercare-layout"><figure className="garden-aftercare-art"><Branch name="purple-flowering-vine" className="garden-aftercare-vine" /><Photo variant="calm" /><figcaption>Natural Healing for a Better You</figcaption></figure><div><div className="studio-title-row"><DecoratedHeading id="aftercare-title">Care continues.<br /><em>So does the conversation.</em></DecoratedHeading><span className="studio-number" aria-hidden="true">05</span></div><div className="studio-columns"><div><h3>Stay on track</h3><p>View scheduled follow-ups and reminders in your account. Choose whether you want follow-up messages in your profile preferences.</p><Link to="/reminders" className="studio-text-link">My reminders <ArrowForward fontSize="small" /></Link></div><div><h3>Tell us how it felt</h3><p>After a completed session, open your visit history and select a rating. Add a comment to share more about your experience.</p><Link to="/history" className="studio-text-link">Rate a completed visit <ArrowForward fontSize="small" /></Link></div></div></div></div>
-        <SectionFooter number="05" />
-      </section>
-
-      <section className="studio-section studio-faq" aria-labelledby="faq-title">
-        <SectionFlowerScatter variant="faq" />
-        <p className="studio-kicker">Before your visit / A few useful answers</p>
-        <div className="studio-faq-layout"><div><DecoratedHeading id="faq-title">Good to know.</DecoratedHeading><span className="studio-number" aria-hidden="true">06</span><Branch name="bougainvillea-vine" className="garden-faq-vine" /></div><div className="studio-faq-list"><details><summary>Is this your first visit?</summary><p>Scan the reception QR or choose New Customer. Fill in your details, verify your email address and receive your unique Customer ID and personal QR card.</p></details><details><summary>Do I need to register every time?</summary><p>No. Use the same registered email address and OTP to access your saved profile, previous visits and appointments.</p></details><details><summary>How do I choose a therapy?</summary><p>Explore the therapy catalogue to see descriptions, duration, prices and areas addressed. Contact the centre if you need help choosing.</p></details><details><summary>When can I rate my experience?</summary><p>After staff mark your session as completed, open Visit History and choose Rate visit.</p></details><details><summary>How do I manage message preferences?</summary><p>Open My Profile to change your follow-up and promotional message preferences. Your health details are visible only to authorised centre staff.</p></details></div></div>
-        <SectionFooter number="06" />
-      </section>
-
-      <section className="studio-section studio-contact" id="contact" aria-labelledby="contact-title">
-        <SectionFlowerScatter variant="contact" />
-        <p className="studio-kicker">07 / Shree Radhey Shyam / Visit the centre</p>
-        <div className="studio-contact-heading"><DecoratedHeading id="contact-title">Contact Us</DecoratedHeading></div>
-        <div className="studio-contact-layout"><div className="studio-contact-copy"><h3>{settings.centreName}</h3>{settings.phone && <div><span>Phone</span><a href={`tel:${settings.phone}`}>{settings.phone}</a></div>}{settings.openingHours && <div><span>Opening hours</span><p>{settings.openingHours}</p></div>}<Link to="/check-in" className="studio-text-link">Register or log in <ArrowForward fontSize="small" /></Link></div><div className="garden-contact-art"><Branch name="green-canopy" className="garden-contact-canopy" /><Photo className="studio-contact-photo" variant="garden" /></div><div className="studio-contact-copy">{settings.email && <div><span>Email</span><a href={`mailto:${settings.email}`}>{settings.email}</a></div>}{settings.address && <div><span>Address</span><p>{settings.address}</p></div>}<p className="studio-contact-tagline">Natural Healing<br /><em>for a Better You.</em></p></div></div>
-        <SectionFooter number="07" />
-      </section>
+  const concerns = CONCERNS
+  return <div className="felicity-site">
+    <header className="felicity-header"><Link to="/welcome" aria-label={`${settings.centreName} home`}><Logo size="sm" websiteName={settings.centreName}/></Link><nav aria-label="Main navigation"><a href="#care">Our care</a><a href="#specialties">Specialties</a><a href="#how-it-works">How it works</a><a href="#journal">Wellness hub</a></nav><div className="felicity-header-actions">{customer ? <Button component={Link} to="/home" variant="contained">My Dashboard</Button> : <><Button component={Link} to="/register" variant="contained">Sign Up</Button><Button component={Link} to="/login" variant="outlined">Login</Button></>}</div></header>
+    <main>
+      <section className="felicity-hero"><DemoImage src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1900&q=85" desktopSrc="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=1900&h=1000&q=85" alt="A welcoming wellness practitioner" className="felicity-hero-photo"/><div className="felicity-hero-shade"/><div className="felicity-hero-copy"><p className="felicity-kicker">A little care can go a long way</p><h1>Relax. Restore.<br/><span>Feel more like you.</span></h1><p>Explore thoughtful wellness therapies designed to help you slow down, feel restored and make space for your wellbeing.</p><div className="felicity-actions"><Button component={Link} to={customer ? '/home' : '/register'} variant="contained" endIcon={<ArrowForward/>}>{customer ? `Welcome back, ${firstName(customer.name)}` : 'Get started'}</Button><Button component={Link} to="/therapies" variant="outlined">Explore therapies</Button></div><div className="felicity-trust"><span><TaskAltOutlined/> Your profile in one place</span><span><TaskAltOutlined/> Care at your pace</span></div></div><div className="felicity-hero-note">A calmer moment can be a lovely place to begin.</div></section>
+      <section className="felicity-intro section-wrap" id="care"><div className="felicity-photo-stack"><DemoImage src="https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=900&q=80" alt="A practitioner welcoming a visitor"/><div className="felicity-photo-note"><span>Care that starts with you</span><small>Your wellbeing, at your pace</small></div></div><div><p className="felicity-kicker">Support that meets you where you are</p><h2>Choose care.<br/><span>Make space for you.</span></h2><p>Everyone’s wellness journey is different. Explore our therapies, find the support that feels right and keep your appointments and visit history together in one place.</p><div className="felicity-mode-list"><div><EventNoteOutlined/><span><b>Book a session</b><small>Choose a therapy and a time</small></span></div><div><ChatOutlined/><span><b>Stay connected</b><small>Keep your appointments close</small></span></div><div><SpaOutlined/><span><b>Care for your pace</b><small>Explore gentle self-care practices</small></span></div></div><Button component={Link} to="/therapies" variant="contained">Explore our therapies</Button></div></section>
+      <section className="felicity-specialties felicity-wave-section felicity-wave-soft" id="specialties"><div className="section-wrap"><p className="felicity-kicker">You’re not alone in this</p><h2>Specialized support for <span>real life</span></h2><p className="felicity-section-lead">Whatever is on your mind, there is a place to begin.</p><div className="felicity-chips">{concerns.map(x=><span key={x}>{x}</span>)}</div><Button component={Link} to="/register" variant="contained">Find the right support</Button></div></section>
+      <section className="felicity-assessment felicity-wave-section felicity-wave-primary"><div className="section-wrap felicity-assessment-inner"><div><p className="felicity-kicker">A first step toward feeling better</p><h2>Your wellbeing,<br/>all in one place.</h2><p>Create your wellness profile once. Keep your visits, preferences and QR check-in card together, ready whenever you return.</p><Button component={Link} to={customer?'/profile':'/register'} variant="contained">{customer?'View your profile':'Create your profile'}</Button></div><DemoImage src="https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=1000&q=80" alt="A calm, sunlit space for reflection"/></div></section>
+      <section className="felicity-support felicity-wave-section felicity-wave-soft section-wrap" id="contact"><div><p className="felicity-kicker">We’re here when you need us</p><h2>Need a little help?</h2><p>Our team can help you choose a therapy, find an appointment or answer questions about your visit.</p><Button component={Link} to="/check-in" variant="contained">Contact the centre</Button></div><img src="/images/wellness-support-portrait.png" alt="A smiling wellness visitor" className="felicity-support-portrait" loading="lazy"/></section>
+      <section className="felicity-how" id="how-it-works"><div className="section-wrap"><p className="felicity-kicker">Simple steps, at your pace</p><h2>How it works</h2><div className="felicity-steps">{[['01','Create your profile','Share a few details and choose the wellness support you are looking for.'],['02','Choose a therapy','Browse available services and select the one that feels right.'],['03','Book a time','Pick an available appointment slot that works for you.'],['04','Return with ease','Your visit history and QR check-in card are ready when you come back.']].map(([n,title,copy])=><article key={n}><span>{n}</span><h3>{title}</h3><p>{copy}</p></article>)}</div></div></section>
+      <section className="felicity-platform"><div className="section-wrap"><div className="felicity-platform-heading"><p className="felicity-kicker">Care, all in one place</p><h2>Your wellness, together</h2><p>Helpful tools to make each visit feel a little easier.</p></div><div className="felicity-platform-grid"><DemoImage src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80" alt="A visitor using a laptop to manage an appointment"/><div className="felicity-feature-grid">{[['🔒','Private profile','Your personal details are kept with your account.'],['✦','Therapy catalogue','Explore available services and details.'],['♡','Self care','Find simple ways to make space for wellbeing.'],['◌','Visit history','Keep completed visits and feedback together.']].map(([icon,title,copy])=><article key={title}><span>{icon}</span><h3>{title}</h3><p>{copy}</p></article>)}</div></div><Button component={Link} to="/register" variant="contained">Explore our services</Button></div></section>
+      {therapies.data?.length>0&&<section className="felicity-therapy section-wrap"><div className="felicity-section-title"><div><p className="felicity-kicker">Explore your options</p><h2>Ways to find support</h2></div><Button component={Link} to="/therapies" variant="outlined">View all</Button></div><div className="felicity-therapy-grid">{therapies.data.slice(0,3).map((t,i)=><Link key={t._id} to={`/therapies/${t.slug}`}><DemoImage src={["https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=900&q=80","https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=900&q=80","https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=900&q=80"][i]} alt=""/><span className="felicity-kicker">{durationLabel(t)} · {formatCurrency(t.price)}</span><h3>{t.name}</h3><p>{t.description}</p></Link>)}</div></section>}
+      <section className="felicity-quote"><div className="section-wrap"><p className="felicity-kicker">A kinder conversation with yourself</p><blockquote>“You don’t have to have it all figured out to take the first step.”</blockquote><span>Make space for how you feel.</span></div></section>
+      <section className="felicity-reviews"><div className="section-wrap"><div className="felicity-reviews-heading"><p className="felicity-kicker">Kind words from visitors</p><h2>Reviews from our community</h2><p>Sample Hinglish and English reviews from North India. Replace these with verified visitor feedback before publishing.</p></div><div className="felicity-review-grid">{[
+        ['Jaipur, Rajasthan','Centre bahut clean tha aur team ne har baat achhe se samjhayi. Mera session comfortable raha.'],
+        ['New Delhi','Booking was simple and the staff made me feel comfortable throughout my visit.'],
+        ['Chandigarh','Therapy ke baad kaafi relief mila. I felt listened to and well cared for.'],
+      ].map(([place,quote])=><article key={place}><div className="felicity-review-stars" aria-label="Five star sample review">★★★★★</div><blockquote>“{quote}”</blockquote><p>{place} <span>· Sample review</span></p></article>)}</div></div></section>
+      <section className="felicity-journal section-wrap" id="journal"><div className="felicity-section-title"><div><p className="felicity-kicker">Ideas for the in between</p><h2>Your happy place</h2><p>Gentle reads for a more thoughtful day.</p></div><Button component={Link} to="/therapies" variant="outlined">Explore wellness</Button></div><div className="felicity-journal-grid">{[['https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80','Relationships','Small ways to feel closer and communicate openly'],['https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=800&q=80','Self care','Making a little room for yourself each day'],['https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=800&q=80','Understanding feelings','When the mind feels busy, start with a breath']].map(([src,tag,title])=><article key={tag}><DemoImage src={src} alt=""/><p className="felicity-kicker">{tag}</p><h3>{title}</h3><Link to="/register">Read more <ArrowForward fontSize="inherit"/></Link></article>)}</div></section>
+      <section className="felicity-newsletter"><div className="section-wrap"><p className="felicity-kicker">A small note for your week</p><h2>Wellbeing reads, delivered gently.</h2><p>Thoughtful ideas to support your mental wellness.</p><form onSubmit={e=>e.preventDefault()}><input type="email" placeholder="Your email address" aria-label="Your email address"/><Button variant="contained" type="submit">Subscribe</Button></form></div></section>
     </main>
-    <footer className="studio-bottom"><span>{settings.centreName}</span><Link to="/admin/login">Centre staff? Staff login <ArrowForward fontSize="inherit" /></Link><a href="#landing-content">Back to top</a></footer>
+    <footer className="felicity-footer"><div className="section-wrap"><div className="felicity-footer-grid"><div><Logo size="sm"/><p>{settings.centreName}</p>{settings.address&&<small>{settings.address}</small>}{settings.email&&<a href={`mailto:${settings.email}`}>{settings.email}</a>}{settings.phone&&<a href={`tel:${settings.phone}`}>{settings.phone}</a>}</div><div><h3>Quick links</h3><Link to="/therapies">Our services</Link><Link to="/therapies">Plans &amp; support</Link><Link to="/check-in">Contact us</Link><Link to="/">About us</Link></div><div><h3>Legal</h3><Link to="/">Privacy policy</Link><Link to="/">Terms of service</Link><Link to="/">Disclaimer</Link></div><div className="felicity-footer-cta"><h3>We’re here when you’re ready</h3><p>Take your first step toward feeling better.</p><Button component={Link} to="/register" variant="contained">Get started</Button></div></div><p className="felicity-crisis">If you are in immediate danger, contact your local emergency services for help.</p><p className="felicity-copyright">© {new Date().getFullYear()} {settings.centreName}. All rights reserved.</p></div></footer>
   </div>
 }
+
 export default Welcome
-
-
-
-

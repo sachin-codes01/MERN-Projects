@@ -40,11 +40,8 @@ const Scan = () => {
             <p className="mt-4 text-xs uppercase tracking-[0.2em] text-gold-700">Registered Customer</p>
             <h1 className="heading mt-1 text-3xl">{result.info.displayName}</h1>
             <p className="mt-1 font-medium tracking-wide">{result.info.customerId}</p>
-            <p className="mt-4 text-sm text-muted">Health details are private. Centre staff can log in to view the full profile.</p>
+            <p className="mt-4 text-sm text-muted">Health details are private. Sign in with an authorized admin account to view the full profile.</p>
             <Button component={Link} to="/login" state={{ from: { pathname: `/scan/${customerId}` } }} variant="outlined" fullWidth sx={{ mt: 3 }}>Customer Login</Button>
-            <Button component={Link} to="/admin/login" state={{ from: { pathname: `/scan/${customerId}` } }} variant="contained" fullWidth sx={{ mt: 4 }}>
-              Staff Login
-            </Button>
           </>
         )}
         <Button component={Link} to="/" sx={{ mt: 2 }}>

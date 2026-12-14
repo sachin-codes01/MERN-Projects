@@ -14,7 +14,7 @@ export const getSlots = async (req, res) => {
 
 // POST /api/appointments
 export const createAppointment = async (req, res) => {
-  const { therapyId, date, slot, offerId, notes } = req.body || {}
+  const { therapyId, date, slot, offerId, notes, paymentMethod } = req.body || {}
   const appointment = await bookAppointment({
     customer: req.customer,
     therapyId,
@@ -23,6 +23,7 @@ export const createAppointment = async (req, res) => {
     offerId,
     notes,
     bookedBy: 'customer',
+    paymentMethod,
   })
   res.status(201).json({ success: true, message: 'Appointment booked successfully', data: appointment })
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '@mui/material/Avatar'
+import Chip from '@mui/material/Chip'
 import InputAdornment from '@mui/material/InputAdornment'
 import MenuItem from '@mui/material/MenuItem'
 import Pagination from '@mui/material/Pagination'
@@ -76,6 +77,13 @@ const Customers = () => {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate font-medium">
                   {c.name}
+                  <Chip
+                    size="small"
+                    label={c.customerType === 'admin' ? 'Admin' : 'Customer'}
+                    color={c.customerType === 'admin' ? 'warning' : 'default'}
+                    variant={c.customerType === 'admin' ? 'filled' : 'outlined'}
+                    sx={{ height: 20, fontSize: 10, flexShrink: 0 }}
+                  />
                   {!c.isActive && <span className="rounded bg-red-50 px-1.5 text-[10px] text-red-600">Inactive</span>}
                 </p>
                 <p className="truncate text-xs text-muted">{c.customerId} · +91 {maskMobile(c.mobile)}</p>

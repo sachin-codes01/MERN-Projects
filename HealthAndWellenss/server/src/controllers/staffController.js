@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import Customer from '../models/Customer.js'
 import Staff from '../models/Staff.js'
 import { httpError } from '../utils/httpError.js'
 import { signStaffToken } from '../utils/token.js'
@@ -11,7 +12,7 @@ const checkPassword = (password) => {
   }
 }
 
-const toView = (s) => ({ _id: s._id, name: s.name, email: s.email, role: s.role, isActive: s.isActive, lastLoginAt: s.lastLoginAt, createdAt: s.createdAt })
+const toView = (s) => ({ _id: s._id, name: s.name, email: s.email, role: s.role, isActive: s.isActive, lastLoginAt: s.lastLoginAt, createdAt: s.createdAt, ...(s.customerAdmin ? { customerAdmin: true } : {}) })
 
 // POST /api/staff/login
 export const login = async (req, res) => {
@@ -38,6 +39,16 @@ export const getMe = (req, res) => {
 // PATCH /api/staff/me/password
 export const changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body || {}
+  if (req.staff.customerAdmin) {
+    const customer = await Customer.findById(req.staff._id).select('+passwordHash')
+    if (!customer || !(await bcrypt.compare(currentPassword || '', customer.passwordHash || ''))) {
+      throw httpError(400, 'Current password is incorrect')
+    }
+    checkPassword(newPassword)
+    customer.passwordHash = await bcrypt.hash(newPassword, 10)
+    await customer.save()
+    return res.json({ success: true, message: 'Password changed successfully' })
+  }
   const staff = await Staff.findById(req.staff._id).select('+passwordHash')
   if (!(await bcrypt.compare(currentPassword || '', staff.passwordHash))) {
     throw httpError(400, 'Current password is incorrect')

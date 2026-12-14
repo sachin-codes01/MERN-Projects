@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 // OTP ka hash (asli OTP kabhi save nahi hota) — expiresAt ke baad MongoDB khud delete kar deta hai
 const otpSchema = new mongoose.Schema({
   mobile: { type: String, required: true },
-  purpose: { type: String, enum: ['register', 'login'], required: true },
+  purpose: { type: String, enum: ['register', 'login', 'reset'], required: true },
   codeHash: { type: String, required: true },
   attempts: { type: Number, default: 0 },
   expiresAt: { type: Date, required: true },

@@ -16,6 +16,8 @@ const appointmentSchema = new mongoose.Schema(
       enum: ['scheduled', 'completed', 'cancelled', 'no-show'],
       default: 'scheduled',
     },
+    paymentMethod: { type: String, enum: ['pay-at-centre', 'demo', 'razorpay'], default: 'pay-at-centre' },
+    paymentStatus: { type: String, enum: ['pay-at-centre', 'demo-paid', 'paid', 'failed', 'refunded'], default: 'pay-at-centre' },
     price: { type: Number, required: true },
     discount: { type: Number, default: 0 },
     finalPrice: { type: Number, required: true },
@@ -27,6 +29,7 @@ const appointmentSchema = new mongoose.Schema(
     cancelledAt: Date,
     reminderNotifiedAt: Date, // "kal aapka appointment hai" wali notification ja chuki
     cancelledBy: { type: String, enum: ['customer', 'staff', ''], default: '' },
+    demoPaymentAt: Date,
   },
   { timestamps: true },
 )

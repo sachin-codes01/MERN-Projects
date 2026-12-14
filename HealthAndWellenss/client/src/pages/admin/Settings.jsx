@@ -285,12 +285,10 @@ const Settings = () => {
       <h1 className="heading mb-4 text-3xl sm:text-4xl">Settings</h1>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }} variant="scrollable" allowScrollButtonsMobile>
         <Tab value="centre" label="Centre & Booking" />
-        {isAdmin && <Tab value="staff" label="Staff" />}
         <Tab value="reception" label="Reception QR" />
         <Tab value="account" label="My Account" />
       </Tabs>
       {tab === 'centre' && (error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Loader /> : <CentreSettings initial={data} isAdmin={isAdmin} />)}
-      {tab === 'staff' && isAdmin && <StaffSettings />}
       {tab === 'reception' && <ReceptionQr />}
       {tab === 'account' && <AccountSettings />}
     </div>

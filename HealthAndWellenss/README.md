@@ -22,11 +22,11 @@ Customer website + staff/admin panel. React (Vite) + Tailwind CSS + Material UI 
 
 Staff panel: http://localhost:5173/admin/login (admin email/password are in `server/.env` — change the password in Settings → My Account).
 
-**OTP:** `OTP_DEV_MODE=true` in `server/.env` shows the OTP on screen and in the server console. For real SMS, plug a provider (MSG91 / Fast2SMS / Twilio) into `server/src/utils/sms.js` and set `OTP_DEV_MODE=false`.
+**OTP:** Email verification and login continue to use the configured email provider. New registrations also verify the mobile number through SecureOTP. Set `SECUREOTP_API_KEY` in `server/.env` from the SecureOTP dashboard, optionally set `SECUREOTP_APP_NAME=ShreeRadheyShyam`, then set `OTP_DEV_MODE=false` to send real SMS. Keep the key on the server; do not add it to `client/.env`. With `OTP_DEV_MODE=true`, phone OTPs are shown in the development UI and server console and no SMS is sent.
 
 ## Customer flow
 
-Welcome → New Customer (Personal → OTP → Wellness → Consent) → **Success with unique ID + QR** → Home dashboard → Therapies → Book (date, slot, offer) → Confirmation (+ Add to Calendar) → Appointments / Visit history → Rate visit → Follow-ups & reminders → Loyalty & offers → Profile (edit, consent, QR wallet card).
+Welcome → New Customer (Personal → email OTP → phone OTP → Wellness → Consent) → **Success with unique ID + QR** → Home dashboard → Therapies → Book (date, slot, offer) → Confirmation (+ Add to Calendar) → Appointments / Visit history → Rate visit → Follow-ups & reminders → Loyalty & offers → Profile (edit, consent, QR wallet card).
 
 Returning customers log in with mobile + OTP. The QR links to `/scan/<ID>`: logged-in staff see the full profile, anyone else only sees name + ID.
 

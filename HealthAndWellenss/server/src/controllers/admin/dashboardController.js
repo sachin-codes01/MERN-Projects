@@ -21,7 +21,7 @@ const lastMonths = (count) => {
 const therapyBreakdown = async (match) => {
   const rows = await Appointment.aggregate([
     { $match: { status: { $ne: 'cancelled' }, ...match } },
-    { $group: { _id: '$therapyName', count: { $sum: 1 }, revenue: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$finalPrice', 0] } } } },
+    { $group: { _id: '$therapyName', count: { $sum: 1 }, revenue: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $ne: ['$paymentMethod', 'demo'] }] }, '$finalPrice', 0] } } } },
     { $sort: { count: -1 } },
   ])
   const total = rows.reduce((sum, r) => sum + r.count, 0) || 1
@@ -102,7 +102,7 @@ export const getReport = async (req, res) => {
   const [statusAgg, daily, byTherapy, newCustomers, newCustomersDaily, ratingAgg] = await Promise.all([
     Appointment.aggregate([
       { $match: range },
-      { $group: { _id: '$status', count: { $sum: 1 }, revenue: { $sum: '$finalPrice' }, discount: { $sum: '$discount' } } },
+      { $group: { _id: '$status', count: { $sum: 1 }, revenue: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $ne: ['$paymentMethod', 'demo'] }] }, '$finalPrice', 0] } }, discount: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $ne: ['$paymentMethod', 'demo'] }] }, '$discount', 0] } } } },
     ]),
     Appointment.aggregate([
       { $match: { ...range, status: { $ne: 'cancelled' } } },
@@ -110,7 +110,7 @@ export const getReport = async (req, res) => {
         $group: {
           _id: '$date',
           appointments: { $sum: 1 },
-          revenue: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$finalPrice', 0] } },
+          revenue: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $ne: ['$paymentMethod', 'demo'] }] }, '$finalPrice', 0] } },
         },
       },
       { $sort: { _id: 1 } },

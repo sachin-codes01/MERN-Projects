@@ -54,6 +54,27 @@ export const request = async (path, { method = 'GET', body, rawBody, auth } = {}
   return data
 }
 
+export const requestBlob = async (path, { auth } = {}) => {
+  const headers = {}
+  const token = auth && getToken(auth)
+  if (token) headers.Authorization = `Bearer ${token}`
+  let res
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { headers })
+  } catch {
+    throw apiError('Unable to reach the server. Please check your internet connection.', 0)
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401 && auth && token) {
+      setToken(auth, null)
+      window.dispatchEvent(new CustomEvent('auth:expired', { detail: auth }))
+    }
+    throw apiError(data.message || 'Something went wrong. Please try again.', res.status, data.errors)
+  }
+  return res.blob()
+}
+
 // { page: 2, search: '' } → "?page=2" (khaali values hata ke)
 export const qs = (params = {}) => {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')

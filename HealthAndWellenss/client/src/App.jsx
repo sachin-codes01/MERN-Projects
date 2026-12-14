@@ -1,12 +1,12 @@
 import { lazy, Suspense } from 'react'
-import { useAuth } from './context/AuthContext.jsx'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireCustomer, RequireStaff, ScrollToTop } from './components/common/Guards.jsx'
 import { Loader } from './components/common/Feedback.jsx'
 import CustomerLayout from './components/layout/CustomerLayout.jsx'
 import Welcome from './pages/Welcome.jsx'
 import CheckIn from './pages/CheckIn.jsx'
 import Login from './pages/Login.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
 import Register from './pages/register/Register.jsx'
 import RegisterSuccess from './pages/register/RegisterSuccess.jsx'
 import Scan from './pages/Scan.jsx'
@@ -24,17 +24,8 @@ import Loyalty from './pages/customer/Loyalty.jsx'
 import Profile from './pages/customer/Profile.jsx'
 import More from './pages/customer/More.jsx'
 
-const GoldenButterfly = lazy(() => import('./components/GoldenButterfly.jsx'))
-const SiteButterfly = () => {
-  const { pathname } = useLocation()
-  const { customer, staff, ready } = useAuth()
-  if (!ready.customer || !ready.staff || customer || staff || pathname.startsWith('/admin')) return null
-  return <Suspense fallback={null}><GoldenButterfly size={145} speed={.9} /></Suspense>
-}
-
 // Admin panel alag chunk me load hota hai (charts bhaari hain) — customer ki site fast rehti hai
 const AdminLayout = lazy(() => import('./components/layout/AdminLayout.jsx'))
-const AdminLogin = lazy(() => import('./pages/admin/AdminLogin.jsx'))
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard.jsx'))
 const Customers = lazy(() => import('./pages/admin/Customers.jsx'))
 const CustomerDetail = lazy(() => import('./pages/admin/CustomerDetail.jsx'))
@@ -50,13 +41,14 @@ const Settings = lazy(() => import('./pages/admin/Settings.jsx'))
 const App = () => (
   <>
     <ScrollToTop />
-    <SiteButterfly />
     <Suspense fallback={<Loader full />}>
       <Routes>
         {/* Onboarding (bina navbar) */}
-        <Route path="/" element={<Welcome />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/welcome" element={<Welcome />} />
         <Route path="/check-in" element={<CheckIn />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/register" element={<Register />} />
         <Route path="/scan/:customerId" element={<Scan />} />
         <Route element={<RequireCustomer />}>
@@ -82,7 +74,8 @@ const App = () => (
         </Route>
 
         {/* Staff & Admin panel */}
-        <Route path="/admin/login" element={<AdminLogin />} />
+        {/* Old staff-login links now use the customer sign-in flow. */}
+        <Route path="/admin/login" element={<Navigate to="/login" replace />} />
         <Route element={<RequireStaff />}>
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboard />} />

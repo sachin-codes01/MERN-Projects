@@ -5,11 +5,16 @@ import { makeCustomerId, nextSequence } from '../utils/ids.js'
 import { signCustomerToken, verifyToken } from '../utils/token.js'
 import { tierFor } from '../services/settingsService.js'
 import { notifyCustomer, notifyStaff } from '../services/notificationService.js'
+import { hashPassword } from '../utils/password.js'
+import { EMAIL_REGEX } from '../config/constants.js'
 
 const validateDob = (dob) => {
   if (!isValidDateStr(dob) || dob > todayStr() || dob < '1900-01-01') {
     throw httpError(400, 'Please enter a valid date of birth')
   }
+  const today = todayStr()
+  const age = Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0)
+  if (age < 12) throw httpError(400, 'You must be 12 or older to create an account')
 }
 
 // Wellness form se sirf ye 4 fields lete hain
@@ -22,19 +27,34 @@ const pickWellness = (w = {}) => ({
 
 // POST /api/customers/register — OTP verify ke baad poora form yahan aata hai
 export const register = async (req, res) => {
-  const { registrationToken, name, dob, gender, address, mobile, wellness, consent } = req.body || {}
+  const { registrationToken, phoneVerificationToken, name, dob, gender, address, mobile, email, password, wellness, consent } = req.body || {}
+  const normalizedMobile = typeof mobile === 'string' ? mobile.replace(/\D/g, '') : ''
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
 
-  let payload
-  try { payload = verifyToken(registrationToken) } catch {
-    throw httpError(401, 'Email verification expired. Please verify your email again.')
+  let payload = null
+  if (registrationToken) {
+    try { payload = verifyToken(registrationToken) } catch {
+      throw httpError(401, 'Email verification expired. Please verify your email again.')
+    }
+    if (payload.purpose !== 'email-register' || !payload.email) throw httpError(401, 'Please verify your email first.')
   }
-  if (payload.purpose !== 'email-register' || !payload.email) throw httpError(401, 'Please verify your email first.')
+  if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) throw httpError(400, 'Enter a valid email address')
+  if (payload?.email && payload.email !== normalizedEmail) throw httpError(401, 'Please use the email address you verified.')
+  if (phoneVerificationToken && (typeof password !== 'string' || password.length < 8 || password.length > 128)) throw httpError(400, 'Password must be at least 8 characters')
+  if (password !== undefined && (typeof password !== 'string' || password.length < 8 || password.length > 128)) throw httpError(400, 'Password must be at least 8 characters')
+  if (phoneVerificationToken) {
+    let phonePayload
+    try { phonePayload = verifyToken(phoneVerificationToken) } catch { throw httpError(401, 'Phone verification expired. Please verify your mobile number again.') }
+    if (phonePayload.purpose !== 'phone-register' || phonePayload.mobile !== normalizedMobile) throw httpError(401, 'Please verify the mobile number on your profile.')
+  } else if (!payload) {
+    throw httpError(401, 'Please verify your phone number before creating an account.')
+  }
   if (!consent?.privacy) throw httpError(400, 'Please accept the Privacy Policy and Terms to continue')
   validateDob(dob)
   await Customer.init()
 
-  if (await Customer.exists({ $or: [{ mobile }, { email: payload.email }] })) {
-    throw httpError(409, 'An account already exists. Please log in with your registered email or contact the centre.')
+  if (await Customer.exists({ $or: [{ mobile: normalizedMobile }, { email: normalizedEmail }] })) {
+    throw httpError(409, 'An account already exists. Please log in with your registered phone number or contact the centre.')
   }
 
   // Pehle validate karo, phir hi ID number lo — warna galat form pe bhi number barbaad hota
@@ -43,9 +63,12 @@ export const register = async (req, res) => {
     name,
     dob,
     gender: gender || '',
-    mobile,
+    mobile: normalizedMobile,
     address,
-    email: payload.email,
+    email: normalizedEmail,
+    customerType: 'customer',
+    profileImage: '',
+    ...(password ? { passwordHash: await hashPassword(password) } : {}),
     wellness: pickWellness(wellness),
     consent: {
       privacy: true,

@@ -35,6 +35,9 @@ const AppointmentCard = ({ a, onUpdated }) => (
     <div className="min-w-0 flex-1">
       <p className="truncate text-sm font-medium">{a.customer?.name || 'Customer'} <span className="text-xs font-normal text-muted">· {a.customer?.customerId}</span></p>
       <p className="truncate text-xs text-muted">{a.therapyName}{a.therapist && ` · ${a.therapist}`}</p>
+      <p className={`mt-0.5 text-[10px] font-semibold uppercase tracking-wide ${a.paymentMethod === 'demo' ? 'text-amber-700' : 'text-muted'}`}>
+        {a.paymentMethod === 'demo' ? 'Demo paid · test only' : 'Pay at centre'}
+      </p>
     </div>
     <span className="hidden sm:inline-flex"><StatusChip status={a.status} /></span>
     <AppointmentActions appointment={a} onUpdated={onUpdated} />

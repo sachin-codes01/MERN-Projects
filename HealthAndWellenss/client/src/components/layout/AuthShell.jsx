@@ -1,42 +1,24 @@
 import { Link } from 'react-router-dom'
+import Button from '@mui/material/Button'
 import Logo from '../brand/Logo.jsx'
+import { useSettings } from '../../context/SettingsContext.jsx'
 import './AuthShell.css'
 
-// Welcome, login, registration pages ka dhaancha:
-// mobile pe ek card, desktop pe left side brand panel + right side form
-const AuthShell = ({ children, hideMobileLogo = false, maxWidth = 'max-w-md', compact = false }) => (
-  <div className={`auth-shell ${compact ? 'auth-shell--compact' : ''} relative min-h-screen lg:grid lg:grid-cols-[0.95fr_1.05fr]`}>
-    {/* Desktop brand panel */}
-    <aside className="auth-brand relative hidden flex-col items-start justify-center overflow-hidden bg-brand-900 px-12 py-16 lg:flex xl:px-20">
-      <Link to="/" className="auth-brand-home" aria-label="Back to homepage" />
-      <div className="auth-brand-mark"><Logo size="md" /></div>
-      <div className="auth-brand-message">
-        <span>SHREE RADHEY SHYAM · HEALTH & WELLNESS</span>
-        <h1>Natural Healing<br /><em>for a Better You.</em></h1>
-        <p>A little care. A renewed sense of balance.</p>
+// Shared public header, centered account flow and centre details footer.
+const AuthShell = ({ children, maxWidth = 'max-w-md', compact = false }) => {
+  const { settings } = useSettings()
+  return <div className={`auth-shell ${compact ? 'auth-shell--compact' : ''}`}>
+    <header className="auth-public-header"><Link to="/welcome" aria-label={`${settings.centreName} home`}><Logo size="sm" websiteName={settings.centreName}/></Link><nav><Link to="/therapies">Our services</Link><a href="/welcome#specialties">Wellness support</a><a href="/welcome#contact">Contact</a></nav><div><Button component={Link} to="/register" variant="contained">Sign Up</Button><Button component={Link} to="/login" variant="outlined">Login</Button></div></header>
+    <main className="auth-public-main"><div className={`auth-public-content ${maxWidth}`}>{children}</div></main>
+    <footer className="auth-public-footer">
+      <div className="auth-public-footer-inner">
+        <div className="auth-footer-brand"><Link to="/welcome" aria-label={`${settings.centreName} home`}><Logo size="sm" websiteName={settings.centreName}/></Link><p>Care that meets you with warmth, respect and understanding.</p>{settings.address&&<small>{settings.address}</small>}</div>
+        <div className="auth-footer-links"><h2>Explore</h2><Link to="/welcome#care">Our care</Link><Link to="/therapies">Therapies</Link><Link to="/welcome#specialties">Wellness support</Link><Link to="/welcome#journal">Wellness hub</Link></div>
+        <div className="auth-footer-contact"><h2>We’re here to help</h2><p>Questions about your account or a visit? Get in touch with our team.</p>{settings.email&&<a href={`mailto:${settings.email}`}>{settings.email}</a>}{settings.phone&&<a href={`tel:${settings.phone}`}>{settings.phone}</a>}{settings.openingHours&&<small>{settings.openingHours}</small>}</div>
+        <div className="auth-footer-cta"><h2>Take the next step</h2><p>Find the support that feels right for you.</p><Button component={Link} to="/therapies" variant="contained">Explore therapies</Button></div>
       </div>
-      <div className="auth-brand-garden" aria-hidden="true">
-        <div className="auth-garden-halo" />
-        <img className="auth-garden-leaves" src="/images/botanicals/bamboo.png" alt="" />
-        <img className="auth-garden-blossom" src="/images/botanical-branches/pink-flowering-branch.png" alt="" />
-        <img className="auth-garden-lotus" src="/images/botanicals/white-lotus.png" alt="" />
-        <img className="auth-garden-butterfly" src="/images/botanicals/pink-butterfly.png" alt="" />
-      </div>
-      <div className="auth-brand-caption">RELAX <i /> RESTORE <i /> REBALANCE</div>
-    </aside>
-
-    {/* Form side */}
-    <main className="relative flex min-h-screen min-w-0 flex-col items-center justify-center px-5 py-8 sm:px-10 sm:py-12 lg:px-12">
-      <div className={`relative min-w-0 w-full ${maxWidth}`}>
-        {!hideMobileLogo && (
-          <Link to="/" className="mb-6 flex justify-center lg:hidden">
-            <Logo size="md" stacked />
-          </Link>
-        )}
-        {children}
-      </div>
-    </main>
+      <div className="auth-footer-bottom"><span>If you are in immediate danger, contact your local emergency services.</span><span>© {new Date().getFullYear()} {settings.centreName}. All rights reserved.</span></div>
+    </footer>
   </div>
-)
-
+}
 export default AuthShell

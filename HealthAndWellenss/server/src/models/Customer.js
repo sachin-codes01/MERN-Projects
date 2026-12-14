@@ -22,6 +22,10 @@ const customerSchema = new mongoose.Schema(
       default: '',
       validate: [(v) => !v || EMAIL_REGEX.test(v), 'Please enter a valid email'],
     },
+    passwordHash: { type: String, select: false, default: '' },
+    profileImage: { type: String, default: '' },
+    // Only administrators should change this value in Atlas; public registration never accepts it.
+    customerType: { type: String, enum: ['customer', 'admin'], default: 'customer' },
     wellness: {
       concern: { type: String, required: [true, 'Please select your main concern'], trim: true },
       bodyArea: { type: String, required: [true, 'Please select the affected body area'], trim: true },
@@ -48,7 +52,7 @@ customerSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { em
 
 // Customer ko apne staffNotes nahi dikhne chahiye
 export const toCustomerView = (customer, tier) => {
-  const { staffNotes, __v, ...rest } = customer.toObject()
+  const { staffNotes, passwordHash, __v, ...rest } = customer.toObject()
   return { ...rest, tier }
 }
 

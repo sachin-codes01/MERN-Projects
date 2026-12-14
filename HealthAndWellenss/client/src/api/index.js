@@ -1,4 +1,4 @@
-import { qs, request } from './client.js'
+import { qs, request, requestBlob } from './client.js'
 
 // Saari API calls naam se — page me sirf `customerApi.book(...)` jaisa likhna padta hai
 
@@ -19,6 +19,11 @@ export const publicApi = {
 export const authApi = {
   sendOtp: (email, purpose) => post('/auth/otp/send', { email, purpose }),
   verifyOtp: (email, purpose, otp) => post('/auth/otp/verify', { email, purpose, otp }),
+  sendPhoneOtp: (mobile) => post('/auth/phone-otp/send', { mobile }),
+  verifyPhoneOtp: (mobile, otp, purpose = 'register') => post('/auth/phone-otp/verify', { mobile, otp, purpose }),
+  login: (mobile, password) => post('/auth/login', { mobile, password }),
+  sendResetOtp: (mobile) => post('/auth/phone-otp/send', { mobile, purpose: 'reset' }),
+  resetPassword: (phoneVerificationToken, password) => post('/auth/password/reset', { phoneVerificationToken, password }),
   google: (credential) => post('/auth/google', { credential }),
   register: (body) => post('/customers/register', body),
 }
@@ -37,6 +42,9 @@ export const customerApi = {
   loyalty: () => request('/offers/mine', { auth: C }),
   notifications: () => request('/notifications', { auth: C }),
   readNotifications: (id) => patch('/notifications/read', { id }, C),
+  profileImage: () => requestBlob('/customers/me/profile-image', { auth: C }),
+  uploadProfileImage: (file) => request('/customers/me/profile-image', { method: 'PUT', rawBody: file, auth: C }),
+  removeProfileImage: () => del('/customers/me/profile-image', C),
 }
 
 // ===== Staff / Admin panel =====

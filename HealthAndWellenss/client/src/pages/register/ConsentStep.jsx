@@ -65,7 +65,7 @@ const ConsentStep = ({ form, update, onSubmit, onExpired, onBack }) => {
         />
         <FormControlLabel
           control={<Checkbox checked={form.promotional} onChange={(e) => update({ promotional: e.target.checked })} />}
-          label={<span className="text-sm">I would like to receive promotional offers <span className="text-muted">(Optional)</span></span>}
+          label={<span className="text-sm">Send me centre updates and wellness information by email <span className="text-muted">(Optional)</span></span>}
         />
       </div>
 

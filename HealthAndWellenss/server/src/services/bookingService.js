@@ -47,9 +47,13 @@ export const getSlotAvailability = async (date) => {
 }
 
 // Booking ka poora logic ek jagah — customer aur staff dono yahi use karte hain
-export const bookAppointment = async ({ customer, therapyId, date, slot, offerId, notes = '', bookedBy }) => {
+export const bookAppointment = async ({ customer, therapyId, date, slot, offerId, notes = '', bookedBy, paymentMethod = 'pay-at-centre' }) => {
   const settings = await getSettings()
   validateDateSlot(date, slot, settings)
+  if (!['pay-at-centre', 'demo'].includes(paymentMethod)) throw httpError(400, 'Please choose a valid payment option')
+  if (paymentMethod === 'demo' && process.env.NODE_ENV === 'production') {
+    throw httpError(400, 'Demo payments are only available outside production')
+  }
 
   const therapy = await Therapy.findOne({ _id: therapyId, isActive: true })
   if (!therapy) throw httpError(404, 'This therapy is not available. Please choose another one.')
@@ -84,6 +88,9 @@ export const bookAppointment = async ({ customer, therapyId, date, slot, offerId
       price: therapy.price,
       discount,
       finalPrice: therapy.price - discount,
+      paymentMethod,
+      paymentStatus: paymentMethod === 'demo' ? 'demo-paid' : 'pay-at-centre',
+      ...(paymentMethod === 'demo' ? { demoPaymentAt: new Date() } : {}),
       offer: offer?._id,
       notes,
       bookedBy,

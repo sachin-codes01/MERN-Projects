@@ -17,7 +17,7 @@ export const RequireStaff = () => {
   const { staff, ready } = useAuth()
   const location = useLocation()
   if (!ready.staff) return <Loader full />
-  if (!staff) return <Navigate to="/admin/login" replace state={{ from: location }} />
+  if (!staff) return <Navigate to="/login" replace state={{ from: location }} />
   return <Outlet />
 }
 

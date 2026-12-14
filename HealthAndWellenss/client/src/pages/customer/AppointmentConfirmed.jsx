@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import Button from '@mui/material/Button'
+import Alert from '@mui/material/Alert'
 import CheckCircle from '@mui/icons-material/CheckCircle'
 import EventOutlined from '@mui/icons-material/EventOutlined'
 import { ErrorState, Loader } from '../../components/common/Feedback.jsx'
@@ -40,10 +41,13 @@ const AppointmentConfirmed = () => {
           <p className="text-xs uppercase tracking-[0.2em] text-gold-700">Appointment ID</p>
           <p className="mt-1 text-lg font-semibold tracking-wide">{appt.appointmentId}</p>
           <p className="mt-1 text-sm text-muted">
-            Pay at centre: <b className="text-ink">{formatCurrency(appt.finalPrice)}</b>
+            {appt.paymentMethod === 'demo'
+              ? <>Demo payment (test only): <b className="text-ink">{formatCurrency(appt.finalPrice)}</b></>
+              : <>Pay at centre: <b className="text-ink">{formatCurrency(appt.finalPrice)}</b></>}
             {appt.discount > 0 && <span className="text-brand-500"> (saved {formatCurrency(appt.discount)})</span>}
           </p>
         </div>
+        {appt.paymentMethod === 'demo' && <Alert severity="info" sx={{ mt: 2, textAlign: 'left' }}>Demo payment recorded for testing. No money was charged.</Alert>}
 
         <div className="mt-6 flex flex-col gap-3">
           <Button component={Link} to="/appointments" variant="contained" size="large">

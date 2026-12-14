@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import IconButton from '@mui/material/IconButton'
 import Step from '@mui/material/Step'
 import StepLabel from '@mui/material/StepLabel'
 import Stepper from '@mui/material/Stepper'
 import ArrowBack from '@mui/icons-material/ArrowBack'
 import AuthShell from '../../components/layout/AuthShell.jsx'
-import OtpStep from '../../components/common/OtpStep.jsx'
-import GoogleSignInButton from '../../components/common/GoogleSignInButton.jsx'
+import PhoneOtpStep from '../../components/common/PhoneOtpStep.jsx'
 import PersonalStep from './PersonalStep.jsx'
 import WellnessStep from './WellnessStep.jsx'
 import ConsentStep from './ConsentStep.jsx'
@@ -16,8 +15,8 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/FeedbackContext.jsx'
 
 const DRAFT_KEY = 'srs_email_registration_draft'
-const STEP_LABELS = ['Personal', 'Wellness', 'Consent']
-const STEP_INDEX = { personal: 0, otp: 0, wellness: 1, consent: 2 }
+const STEP_LABELS = ['Personal & verification', 'Wellness', 'Consent']
+const STEP_INDEX = { personal: 0, phoneOtp: 0, wellness: 1, consent: 2 }
 
 const EMPTY = {
   name: '',
@@ -32,6 +31,8 @@ const EMPTY = {
   privacy: false,
   followUp: true,
   promotional: false,
+  password: '',
+  confirmPassword: '',
 }
 
 // Refresh pe form ka data na jaaye isliye sessionStorage me draft (tab band hote hi saaf)
@@ -43,79 +44,51 @@ const loadDraft = () => {
   }
 }
 
-// Naya customer: Personal info → OTP → Wellness info → Consent → Success (QR)
+// Naya customer: Personal details → phone verification → wellness → consent → QR success
 const Register = () => {
   const draft = loadDraft()
-  const location = useLocation()
-  const googleRegistration = location.state?.googleRegistration
-  const [form, setForm] = useState(() => ({
-    ...(googleRegistration ? {
-      ...EMPTY,
-      email: googleRegistration.email,
-      name: googleRegistration.name || '',
-    } : draft?.form || EMPTY),
-  }))
-  const [step, setStep] = useState(draft?.step === 'otp' ? 'personal' : draft?.step || 'personal')
+  const [form, setForm] = useState(() => draft?.form || EMPTY)
+  const [step, setStep] = useState(!draft?.form?.password ? 'personal' : ['otp', 'phoneOtp'].includes(draft.step) ? 'personal' : draft.step || 'personal')
   // Kis number ka OTP verify hua aur uska token (30 min valid)
-  const [verified, setVerified] = useState(() => googleRegistration
-    ? { email: googleRegistration.email, token: googleRegistration.registrationToken }
-    : draft?.verified || { email: '', token: '' })
-  const [otpInfo, setOtpInfo] = useState(null)
+  const [verified, setVerified] = useState(() => draft?.verified || { mobile: '', phoneToken: '' })
+  const [phoneOtpInfo, setPhoneOtpInfo] = useState(null)
   const { customer, loginCustomer } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, step, verified }))
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form: { ...form, password: '', confirmPassword: '' }, step, verified }))
     } catch {
       // storage band — koi baat nahi
     }
   }, [form, step, verified])
 
-  useEffect(() => {
-    if (googleRegistration) navigate(location.pathname, { replace: true, state: null })
-  }, [googleRegistration, location.pathname, navigate])
-
   if (customer && step !== 'consent') return <Navigate to="/home" replace />
 
   const update = (changes) => setForm((f) => ({ ...f, ...changes }))
 
-  // Step 1 ke baad: number pehle se verify hai to OTP skip, warna OTP bhejo
-  const afterPersonal = async () => {
-    if (verified.token && verified.email === form.email.trim().toLowerCase()) {
-      setStep('wellness')
-      return
-    }
-    const res = await authApi.sendOtp(form.email.trim().toLowerCase(), 'register')
+  const startPhoneVerification = async () => {
+    if (verified.phoneToken && verified.mobile === form.mobile) { setStep('wellness'); return }
+    const res = await authApi.sendPhoneOtp(form.mobile)
     toast.success(res.message)
-    setOtpInfo(res)
-    setStep('otp')
+    setPhoneOtpInfo(res)
+    setStep('phoneOtp')
   }
 
-  const onOtpVerified = (res) => {
-    setVerified({ email: form.email.trim().toLowerCase(), token: res.registrationToken })
-    toast.success('Email address verified')
+  const afterPersonal = startPhoneVerification
+
+  const onPhoneOtpVerified = (res) => {
+    setVerified(v => ({ ...v, mobile: form.mobile, phoneToken: res.phoneVerificationToken }))
+    toast.success('Phone number verified')
     setStep('wellness')
-  }
-
-  const onGoogleCredential = async (credential) => {
-    const res = await authApi.google(credential)
-    if (!res.isNew) {
-      loginCustomer(res.token, res.customer)
-      toast.success(res.message)
-      navigate('/home', { replace: true })
-      return
-    }
-    update({ email: res.email, name: form.name || res.name })
-    setVerified({ email: res.email, token: res.registrationToken })
-    toast.success('Google email verified. Please complete your profile.')
   }
 
   const submit = async () => {
     const res = await authApi.register({
-      registrationToken: verified.token,
+      phoneVerificationToken: verified.phoneToken,
       name: form.name.trim(),
+      password: form.password,
       mobile: form.mobile,
       dob: form.dob,
       address: form.address.trim(),
@@ -134,19 +107,31 @@ const Register = () => {
 
   // Verification expire ho gaya to wapas OTP pe
   const onVerificationExpired = () => {
-    setVerified({ email: '', token: '' })
+    setVerified({ mobile: '', phoneToken: '' })
     setStep('personal')
   }
 
   const goBack = () => {
     if (step === 'personal') navigate('/')
-    else if (step === 'otp' || step === 'wellness') setStep('personal')
+    else if (step === 'phoneOtp' || step === 'wellness') setStep('personal')
     else setStep('wellness')
   }
 
   return (
-    <AuthShell maxWidth="max-w-lg" compact>
-      <div className="surface px-5 py-6 sm:px-8 sm:py-8">
+    <AuthShell maxWidth="max-w-full" compact>
+      <div className="auth-account-layout auth-account-layout--signup">
+        <aside className="auth-visual-panel">
+          <img src="/images/wellness-support-portrait.png" alt="A welcoming portrait for your wellness journey" fetchPriority="high" />
+          <div className="auth-visual-shade" />
+          <div className="auth-visual-copy"><span>Care that starts with you</span><h2>Make space for your wellbeing.</h2><p>Share only what helps us support you, one step at a time.</p></div>
+        </aside>
+        <div className="auth-form-panel">
+        <header className="auth-account-heading">
+          <p className="auth-eyebrow">A warm welcome awaits</p>
+          <h1>Create your account</h1>
+          <p>Already have an account? <Link to="/login">Log In</Link></p>
+        </header>
+      <div className="auth-account-form">
         <div className="mb-4 flex items-center gap-2">
           <IconButton onClick={goBack} aria-label="Go back" sx={{ ml: -1 }}>
             <ArrowBack />
@@ -154,48 +139,25 @@ const Register = () => {
           <p className="text-sm font-medium text-muted">New Customer Registration</p>
         </div>
 
-        {step !== 'otp' && (
-          <Stepper activeStep={STEP_INDEX[step]} alternativeLabel sx={{ mb: 4 }}>
-            {STEP_LABELS.map((label) => (
-              <Step key={label}>
-                <StepLabel>{label}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        )}
+        <Stepper activeStep={STEP_INDEX[step] ?? 0} alternativeLabel sx={{ mb: 4 }}>
+          {STEP_LABELS.map((label) => (
+            <Step key={label}>
+              <StepLabel>{label}</StepLabel>
+            </Step>
+          ))}
+        </Stepper>
 
         {step === 'personal' && (
           <>
-            {!(verified.token && verified.email === form.email.trim().toLowerCase()) && (
-              <>
-                <GoogleSignInButton mode="signup" onCredential={onGoogleCredential} />
-                <p className="my-4 text-center text-xs uppercase tracking-wider text-muted">or fill in your details</p>
-              </>
-            )}
             <PersonalStep form={form} update={update} onNext={afterPersonal} />
           </>
         )}
-        {step === 'otp' && (
-          <OtpStep
-            email={form.email.trim().toLowerCase()}
-            purpose="register"
-            devOtp={otpInfo?.devOtp}
-            resendIn={otpInfo?.resendIn}
-            onVerified={onOtpVerified}
-            onChangeEmail={() => setStep('personal')}
-          />
-        )}
+        {step === 'phoneOtp' && <PhoneOtpStep mobile={form.mobile} devOtp={phoneOtpInfo?.devOtp} resendIn={phoneOtpInfo?.resendIn} onVerified={onPhoneOtpVerified} onChangeNumber={() => setStep('personal')} />}
         {step === 'wellness' && <WellnessStep form={form} update={update} onBack={() => setStep('personal')} onNext={() => setStep('consent')} />}
         {step === 'consent' && <ConsentStep form={form} update={update} onSubmit={submit} onExpired={onVerificationExpired} onBack={() => setStep('wellness')} />}
 
-        {step === 'personal' && (
-          <p className="mt-6 text-center text-sm text-muted">
-            Already registered?{' '}
-            <Link to="/login" className="font-medium text-brand-700 hover:underline">
-              Log in
-            </Link>
-          </p>
-        )}
+      </div>
+        </div>
       </div>
     </AuthShell>
   )
