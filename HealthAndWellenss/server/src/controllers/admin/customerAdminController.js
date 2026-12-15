@@ -55,7 +55,7 @@ export const getCustomerByCode = async (req, res) => {
 
 // PATCH /api/admin/customers/:id — staff notes, account active, wellness info update
 export const updateCustomer = async (req, res) => {
-  const { staffNotes, isActive, name, address, email, wellness } = req.body || {}
+  const { staffNotes, isActive, name, address, email, wellness, customerType } = req.body || {}
   const customer = await Customer.findById(req.params.id)
   if (!customer) throw httpError(404, 'Customer not found')
 
@@ -63,6 +63,17 @@ export const updateCustomer = async (req, res) => {
   if (isActive !== undefined) {
     if (req.staff.role !== 'admin') throw httpError(403, 'Only admins can activate or deactivate customers')
     customer.isActive = Boolean(isActive)
+  }
+  if (customerType !== undefined) {
+    if (req.staff.role !== 'admin') throw httpError(403, 'Only admins can change customer access')
+    if (!['customer', 'admin'].includes(customerType)) throw httpError(400, 'Customer type must be customer or admin')
+    if (req.staff.customerAdmin && String(customer._id) === String(req.staff._id) && customerType === 'customer') {
+      throw httpError(400, 'You cannot remove your own admin access here')
+    }
+    if (customer.customerType === 'admin' && customerType === 'customer' && await Customer.countDocuments({ customerType: 'admin' }) <= 1) {
+      throw httpError(400, 'At least one admin account must remain')
+    }
+    customer.customerType = customerType
   }
   if (name !== undefined) customer.name = name
   if (address !== undefined) customer.address = address
